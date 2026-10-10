@@ -1,88 +1,46 @@
-# Webpage of the [PayShare - Expense Splitting System](https://github.com/ryvexs/paymentSystem)
+# PayShare — fiş okuyan hesap bölüşme
 
-PayShare is a simple, modern expense-splitting web app that helps groups divide bills fairly and calculate who owes whom. It provides an interactive interface for entering participants, adding products or expenses, selecting who paid, and generating the final split summary.
+Market fişinin fotoğrafını çek, kalemleri arkadaşlara ata, kim kime ne kadar ödeyecek otomatik hesaplansın.
+Sunucu yok: her şey tarayıcıda çalışır (GitHub Pages uyumlu, derleme adımı yok).
 
-## Features
+## Özellikler
 
-- Add multiple participants
-- Enter products or expense items with prices
-- Select the person who paid the bill
-- Automatically calculate each person’s share
-- Visual feedback and form validation
-- Responsive, modern UI with clean styling
-- Notification messages for success and validation errors
+- **Fiş okuma**: fotoğraf seç / kamera / sürükle-bırak / Ctrl+V / metin yapıştır. Adetli (`2 ADET X 139,99`) ve kilolu (`0,470 KİLOGRAM X 990,00`) satırlar, KDV oranları, tarih, fiş no, toplam okunur.
+- **Uydurma yok**: yalnızca fişte yazan çıkarılır. Her sonuç üç bağımsız kontrolle doğrulanır: kalem toplamı = fiş toplamı, hesaplanan KDV = TOPKDV, adet × birim fiyat = satır tutarı. Tutmayan satırlar sarı işaretlenir, tek dokunuşla düzeltme önerilir.
+- **Kendini düzelten OCR**: kontroller tutmazsa farklı ön işlemeyle yeniden okur, sonuçları oylar, toplam okunamadıysa o bölgeyi büyütüp ayrıca okur. Toplamla tam tutturan tek bir rakam hatası varsa (ör. 129,93 → 129,99) ve çözüm tekse otomatik düzeltir.
+- **Öğrenme**: düzelttiğin ürün adları ve kimin aldığı hatırlanır (bu tarayıcıda), sonraki fişte otomatik gelir.
+- **Sabit kişiler**: Rüzgar, Emre, Yavuz, Yiğit her zaman hazır; Sıfırla bile silmez. Gerekirse misafir eklenir.
+- **Canlı hesap**: kuruş kaybetmeden bölüşme, kişi bazında ürün dökümü, atanmamış kalem uyarısı, alt çubukta anlık toplamlar.
+- Paylaş (kopyala / WhatsApp), geçmiş (kaydet, aç, dışa/içe aktar), geri al, koyu tema, TR/EN.
+- İsteğe bağlı **Claude ile okuma** (Ayarlar): kendi Anthropic API anahtarını gir; buruşuk fişlerde en doğru sonucu verir. Sonuç yine aynı doğrulamalardan geçer.
 
-## Tech Stack
-
-- **JavaScript** for app logic and calculations
-- **HTML** for structure
-- **CSS** for styling and responsive layout
-
-## How It Works
-
-1. Add all people involved in the expense.
-2. Add the purchased products or items and their prices.
-3. Choose who paid the bill.
-4. Submit the form to calculate how much each participant owes or is owed.
-
-## Project Structure
+## Klasör yapısı
 
 ```text
-paymentSystem/
-├── index.html
-├── styles.css
-├── script.js
-└── LICENSE
+index.html        sayfa iskeleti
+styles.css        stiller (açık/koyu)
+js/core.js        para, bölüşme, benzerlik (saf mantık)
+js/parser.js      fiş ayrıştırıcı + doğrulama + düzeltme
+js/scanner.js     görüntü ön işleme, Tesseract.js, Claude vision
+js/i18n.js        TR/EN metinler
+js/app.js         arayüz
+tests/            node tests/parser.test.js
 ```
 
-## Getting Started
+## Çalıştırma
 
-### Prerequisites
+`index.html` dosyasını tarayıcıda aç (ya da Live Server). Testler için Node yeterli:
 
-A modern web browser is all you need.
+```bash
+node tests/parser.test.js
+```
 
-### Run Locally
+Not: OCR motoru (Tesseract.js) ve Türkçe dil verisi ilk kullanımda CDN'den indirilir.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/ryvexs/paymentSystem.git
-   ```
+## Gizlilik
 
-2. Open the project folder:
-   ```bash
-   cd paymentSystem
-   ```
+Veriler yalnızca tarayıcının localStorage'ında durur. “Claude ile oku” açıksa fiş fotoğrafı Anthropic API'sine gönderilir.
 
-3. Open `index.html` in your browser.
+## Lisans
 
-   You can also use a local server extension or a simple HTTP server for a better development experience.
-
-## Usage
-
-- Fill in participant names.
-- Add expense items and their prices.
-- Select the payer.
-- Review the calculated split result.
-
-## Validation and Notifications
-
-The app includes built-in validation to ensure:
-
-- Every participant has a name
-- A payer is selected
-- Product names and prices are filled in correctly
-
-If something is missing, the app shows a helpful notification to guide the user.
-
-## License
-
-This project is licensed under the **GNU General Public License v2.0**. See the `LICENSE` file for details.
-
-## Contributing
-
-Contributions are welcome. If you’d like to improve the app, feel free to fork the repository and submit a pull request.
-
-## Acknowledgements
-
-- Built with a focus on simplicity and usability
-- Styled with a modern, clean interface
+GNU GPL v2.0 — bkz. `LICENSE`.

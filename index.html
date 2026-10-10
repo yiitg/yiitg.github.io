@@ -1,204 +1,152 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PayShare - Expense Splitting System</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>PayShare · Fiş okuyan hesap bölüşme</title>
+    <meta name="description" content="Market fişini fotoğrafla, kalemleri arkadaşlara ata, kim kime ne kadar borçlu otomatik hesaplansın.">
+    <meta name="theme-color" content="#2340e6">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232340e6'/%3E%3Cpath d='M9 6h14v20l-3.5-2.5L16 26l-3.5-2.5L9 26z' fill='%23fff'/%3E%3Cpath d='M12.5 11h7M12.5 15h7M12.5 19h4' stroke='%232340e6' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6027942555197594"
-     crossorigin="anonymous"></script>
-    <style>
-        .tooltip {
-            position: relative;
-            display: inline-block;
-        }
-
-        .tooltip .tooltiptext {
-            visibility: hidden;
-            width: 250px;
-            background-color: #f8fafc;
-            color: #1e293b;
-            text-align: center;
-            border-radius: 10px;
-            padding: 12px;
-            position: absolute;
-            z-index: 1;
-            top: -5px;
-            right: 105%;
-            opacity: 0;
-            transition: opacity 0.3s;
-            box-shadow: 0 10px 15px rgba(0,0,0,0.1);
-            font-size: 14px;
-            line-height: 1.5;
-            border: 1px solid #e2e8f0;
-        }
-
-        .tooltip:hover .tooltiptext {
-            visibility: visible;
-            opacity: 1;
-        }
-
-        .tooltip i {
-            font-size: 24px;
-            color: #6366f1;
-            cursor: help;
-            transition: color 0.3s;
-        }
-        
-        .tooltip i:hover {
-            color: #4f46e5;
-        }
-
-        .top-right {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-        }
-
-        .remove-sign {
-            color: #ef4444;
-            cursor: pointer;
-            margin-right: 10px;
-            font-size: 20px;
-            transition: transform 0.2s, color 0.2s;
-        }
-        
-        .remove-sign:hover {
-            transform: scale(1.2);
-            color: #dc2626;
-        }
-
-        .person-input, .product-input {
-            display: flex;
-            align-items: center;
-            margin-bottom: 15px;
-            background-color: #f3f4f6;
-            padding: 12px;
-            border-radius: 10px;
-            transition: all 0.3s;
-            border: 1px solid #e5e7eb;
-        }
-        
-        .person-input:hover, .product-input:hover {
-            background-color: #f9fafb;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-        }
-        
-        .loading {
-            display: none;
-            text-align: center;
-            margin: 20px 0;
-        }
-        
-        .loading i {
-            color: #6366f1;
-            font-size: 24px;
-            animation: spin 1s infinite linear;
-        }
-        
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-    </style>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6027942555197594" crossorigin="anonymous"></script>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <div class="logo">
-                <i class="fas fa-money-bill-wave"></i>
-                <h1>PayShare</h1>
-            </div>
-            <div class="tooltip top-right">
-                <i class="fas fa-question-circle"></i>
-                <span class="tooltiptext">Split expenses with friends easily! Add people, enter who paid, create products with prices, and see exactly how much each person owes the payer.</span>
-            </div>
-        </header>
-        
-        <div class="card">
-            <h2><i class="fas fa-users"></i> Participants</h2>
-            <div id="people-list">
-                <label>Enter participants:</label>
-                <div class="person-input">
-                    <i class="remove-sign fas fa-minus-circle" onclick="removePersonInput(this)"></i>
-                    <input type="text" class="person-name" placeholder="Name" required>
+<div class="app">
+    <header class="top">
+        <div class="brand">
+            <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M9 6h14v20l-3.5-2.5L16 26l-3.5-2.5L9 26z"/><path class="ln" d="M12.5 11h7M12.5 15h7M12.5 19h4"/></svg>
+            <h1>PayShare</h1>
+        </div>
+        <nav class="tools" aria-label="Araçlar">
+            <button class="icon-btn" id="btn-history" data-i18n-title="nav.history" data-i18n-aria="nav.history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/></svg></button>
+            <button class="icon-btn" id="btn-settings" data-i18n-title="nav.settings" data-i18n-aria="nav.settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+            <button class="icon-btn" id="btn-theme" data-i18n-title="nav.theme" data-i18n-aria="nav.theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+            <button class="icon-btn txt" id="btn-lang" data-i18n-title="nav.lang" data-i18n-aria="nav.lang">EN</button>
+            <button class="icon-btn" id="btn-help" data-i18n-title="nav.help" data-i18n-aria="nav.help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg></button>
+        </nav>
+    </header>
+
+    <main>
+        <section class="panel" id="scan" aria-labelledby="scan-h">
+            <h2 id="scan-h" data-i18n="scan.title"></h2>
+            <div id="dropzone" class="drop" tabindex="0" role="button" data-i18n-aria="scan.pick">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+                <div>
+                    <strong data-i18n="scan.drop"></strong>
+                    <span data-i18n="scan.hint"></span>
                 </div>
             </div>
-            <button class="action-button" onclick="addPersonInput()">
-                <i class="fas fa-user-plus"></i> Add Person <span class="shortcut">Ctrl+Y</span>
-            </button>
-        </div>
-        
-        <div class="card">
-            <h2><i class="fas fa-credit-card"></i> Payer Information</h2>
-            <div class="form-group">
-                <label><i class="fas fa-user"></i> Who paid the bill:</label>
-                <div id="payer-blocks" class="payer-blocks"></div>
-                <input type="hidden" id="payer" value="">
+            <div class="btn-row">
+                <button class="btn primary" id="btn-upload" data-i18n="scan.upload"></button>
+                <button class="btn" id="btn-camera" data-i18n="scan.camera"></button>
+                <button class="btn" id="btn-text" data-i18n="scan.text"></button>
             </div>
-        </div>
-        
-        <div class="card">
-            <h2><i class="fas fa-shopping-cart"></i> Expenses</h2>
-            <div id="product-inputs">
-                <div class="product-input">
-                    <i class="remove-sign fas fa-minus-circle" onclick="removeProductInput(this)"></i>
-                    <div class="form-group">
-                        <label>Product:</label>
-                        <input type="text" class="product-name" placeholder="Item name" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Price:</label>
-                        <input type="number" class="product-price" placeholder="0.00" step="0.01" min="0" required>
-                    </div>
+            <div id="scan-progress" class="progress" hidden>
+                <div class="bar"><i id="scan-bar"></i></div>
+                <p id="scan-stage" role="status"></p>
+            </div>
+            <input type="file" id="file-upload" accept="image/*" hidden>
+            <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
+        </section>
+
+        <section class="panel" id="people" aria-labelledby="people-h">
+            <h2 id="people-h" data-i18n="people.title"></h2>
+            <div id="payer-chips" class="chips" role="radiogroup"></div>
+            <div class="guest-row">
+                <span class="muted" data-i18n="people.fixed"></span>
+                <div id="guest-list" class="guest-list"></div>
+                <form id="guest-form" class="inline-form" autocomplete="off">
+                    <input id="guest-input" type="text" maxlength="24" data-i18n-ph="people.guestPh" data-i18n-aria="people.guest">
+                    <button class="btn small" type="submit" data-i18n="people.guest"></button>
+                </form>
+            </div>
+        </section>
+
+        <section class="slip" id="items" aria-labelledby="items-h">
+            <div class="slip-body">
+                <div class="slip-head">
+                    <h2 id="items-h" data-i18n="items.title"></h2>
+                    <span id="items-count" class="muted"></span>
                 </div>
+                <div id="report" class="report" hidden></div>
+                <div id="item-list" class="item-list"></div>
+                <p id="items-empty" class="empty" data-i18n="items.empty"></p>
+                <div class="btn-row slip-tools">
+                    <button class="btn" id="btn-add-item"><span data-i18n="items.add"></span> <kbd>Ctrl+X</kbd></button>
+                    <button class="btn" id="btn-all" data-i18n="items.everyone"></button>
+                    <button class="btn" id="btn-clear" data-i18n="items.clearAssign"></button>
+                    <button class="btn danger" id="btn-reset" data-i18n="items.reset"></button>
+                </div>
+                <div class="sum-line"><span data-i18n="items.total"></span><b id="items-total">0,00 ₺</b></div>
             </div>
-            <button class="action-button" onclick="addProductInput()">
-                <i class="fas fa-cart-plus"></i> Add Product <span class="shortcut">Ctrl+X</span>
-            </button>
-        </div>
-        
-        <div id="product-payers" class="card hidden">
-            <h2><i class="fas fa-hand-holding-usd"></i> Who Pays What?</h2>
-            <!-- Content will be dynamically added here -->
-        </div>
-        
-        <div class="button-group">
-            <button class="primary-button" onclick="processPayment()">
-                <i class="fas fa-list-check"></i> Select Payers
-            </button>
-            <button class="primary-button" onclick="calculateAmounts()">
-                <i class="fas fa-calculator"></i> Calculate Shares
-            </button>
-            <button class="secondary-button" onclick="resetForm()">
-                <i class="fas fa-refresh"></i> Reset
-            </button>
-        </div>
-        
-        <div class="loading" id="loading">
-            <i class="fas fa-spinner"></i>
-            <p>Calculating...</p>
-        </div>
-        
-        <div id="results" class="hidden">
-            <h2><i class="fas fa-receipt"></i> Payment Summary</h2>
-            <div class="results-content"></div>
-            <button class="action-button" onclick="saveResults()">
-                <i class="fas fa-save"></i> Save Results
-            </button>
-        </div>
-        
-        <footer>
-            <p>&copy; 2023 PayShare - Expense Splitting System</p>
-            <div class="footer-links">
-                <a href="#" onclick="showPrivacyPolicy()">Privacy Policy</a>
-                <a href="#" onclick="showHelp()">Help</a>
-                <a href="https://github.com/ryvexs/paymentSystem" target="_blank">GitHub</a>
+        </section>
+
+        <section class="panel" id="result" aria-labelledby="result-h">
+            <h2 id="result-h" data-i18n="result.title"></h2>
+            <div id="result-body"></div>
+            <div class="btn-row result-tools">
+                <button class="btn primary" id="btn-copy" data-i18n="result.copy"></button>
+                <button class="btn" id="btn-wa" data-i18n="result.whatsapp"></button>
+                <button class="btn" id="btn-save" data-i18n="result.save"></button>
+                <label class="check"><input type="checkbox" id="chk-detail"> <span data-i18n="result.detail"></span></label>
             </div>
-        </footer>
-    </div>
-    <script src="script.js"></script>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; <span id="year"></span> PayShare</p>
+        <div class="footer-links">
+            <a href="#" id="link-privacy" data-i18n="footer.privacy"></a>
+            <a href="https://github.com/ryvexs/paymentSystem" target="_blank" rel="noopener">GitHub</a>
+        </div>
+    </footer>
+</div>
+
+<div id="dock" class="dock" hidden></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<dialog id="dlg-history"><div class="dlg"><header><h2 data-i18n="history.title"></h2><button class="icon-btn" data-close aria-label="×">×</button></header>
+    <div id="history-list"></div>
+    <footer class="btn-row"><button class="btn" id="btn-export" data-i18n="history.export"></button><button class="btn" id="btn-import" data-i18n="history.import"></button><button class="btn danger" id="btn-hclear" data-i18n="history.clear"></button><input type="file" id="file-import" accept="application/json" hidden></footer></div></dialog>
+
+<dialog id="dlg-settings"><div class="dlg"><header><h2 data-i18n="set.title"></h2><button class="icon-btn" data-close aria-label="×">×</button></header>
+    <div class="form">
+        <label class="field"><span data-i18n="set.mode"></span>
+            <select id="set-mode"><option value="fast" data-i18n="set.fast"></option><option value="normal" data-i18n="set.normal"></option><option value="precise" data-i18n="set.precise"></option></select></label>
+        <label class="field"><span data-i18n="set.default"></span>
+            <select id="set-default"><option value="none" data-i18n="set.none"></option><option value="all" data-i18n="set.all"></option></select></label>
+        <label class="check"><input type="checkbox" id="set-memory"> <span data-i18n="set.memory"></span></label>
+        <fieldset class="ai"><legend data-i18n="set.ai"></legend>
+            <p class="muted" data-i18n="set.aiHint"></p>
+            <label class="check"><input type="checkbox" id="set-useai"> <span data-i18n="set.useAI"></span></label>
+            <label class="field"><span data-i18n="set.key"></span><input type="password" id="set-key" autocomplete="off" placeholder="sk-ant-…"></label>
+            <label class="field"><span data-i18n="set.model"></span><input type="text" id="set-model" autocomplete="off"></label>
+        </fieldset>
+        <button class="btn danger" id="btn-forget" data-i18n="set.forget"></button>
+    </div></div></dialog>
+
+<dialog id="dlg-help"><div class="dlg"><header><h2 data-i18n="help.title"></h2><button class="icon-btn" data-close aria-label="×">×</button></header><div id="help-body" class="prose"></div></div></dialog>
+
+<dialog id="dlg-text"><div class="dlg"><header><h2 data-i18n="text.title"></h2><button class="icon-btn" data-close aria-label="×">×</button></header>
+    <p class="muted" data-i18n="text.hint"></p>
+    <textarea id="text-input" rows="10" spellcheck="false"></textarea>
+    <footer class="btn-row"><button class="btn primary" id="btn-parse" data-i18n="text.parse"></button><button class="btn" id="btn-sample" data-i18n="text.sample"></button></footer></div></dialog>
+
+<dialog id="dlg-choice"><div class="dlg"><header><h2 data-i18n="choice.title"></h2></header>
+    <p data-i18n="choice.body"></p>
+    <footer class="btn-row"><button class="btn primary" data-choice="replace" data-i18n="choice.replace"></button><button class="btn" data-choice="append" data-i18n="choice.append"></button><button class="btn" data-choice="cancel" data-i18n="choice.cancel"></button></footer></div></dialog>
+
+<dialog id="dlg-image"><div class="dlg wide"><header><h2 data-i18n="report.image"></h2><button class="icon-btn" data-close aria-label="×">×</button></header><img id="receipt-img" alt=""></div></dialog>
+
+<dialog id="dlg-privacy"><div class="dlg"><header><h2 data-i18n="footer.privacy"></h2><button class="icon-btn" data-close aria-label="×">×</button></header><div id="privacy-body" class="prose"></div></div></dialog>
+
+<script src="js/core.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/scanner.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
