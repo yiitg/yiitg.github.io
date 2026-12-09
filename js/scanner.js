@@ -109,7 +109,7 @@
         return worker;
     }
 
-    function parseOcr(text) { return P.parse(text); }
+    function parseOcr(text) { return root.ReceiptLines.parse(text); }
 
     /** Toplam okunamadıysa: "TOP..." satırının olduğu bölgeyi 2x büyütüp tekrar oku */
     async function totalsPass(worker, bitmap, lastData) {
@@ -142,20 +142,22 @@
         try {
             const passes = [
                 () => enhance(drawScaled(bitmap, baseW)),
+                () => enhance(drawScaled(bitmap, 1800, {x: bitmap.width * .08, y: bitmap.height * .18, w: bitmap.width * .83, h: bitmap.height * .70})),
                 () => binarize(drawScaled(bitmap, baseW)),
                 () => enhance(drawScaled(bitmap, Math.min(2600, baseW * 1.4)))
             ];
-            const limit = opts.mode === 'precise' ? 3 : opts.mode === 'fast' ? 1 : 2;
+            const limit = opts.mode === 'fast' ? 1 : 4;
             let lastData = null, merged = null;
             for (let i = 0; i < limit; i++) {
                 status('read', 0);
+                await worker.setParameters({ tessedit_pageseg_mode: i === 3 ? '4' : '6', preserve_interword_spaces: '1' });
                 const { data } = await worker.recognize(passes[i]());
                 lastData = data;
                 results.push(parseOcr(data.text));
-                merged = P.consensus(results.slice());
+                merged = root.ReceiptLines.choose(results);
                 const v = P.validate(merged);
                 // Yeterince güvenilirse erken çık: tüm doğrulamalar geçti
-                if (v.sumOk === true && (v.kdvOk === true || v.kdvOk === null) && v.flagged === 0) break;
+                if (i >= 1 && v.sumOk === true && v.flagged === 0 && !merged.unparsed.length) break;
                 if (i === 0 && opts.mode !== 'fast') status('retry');
             }
             if (merged.total == null) {
@@ -166,7 +168,6 @@
                     if (t.totalKdv != null && merged.totalKdv == null) merged.totalKdv = t.totalKdv;
                 } catch (e) { /* toplam bölgesi okunamazsa devam */ }
             }
-            P.finalize(merged);
             merged.source = 'ocr';
             merged.passes = results.length;
             return merged;

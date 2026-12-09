@@ -109,7 +109,7 @@
     }
     function itemFromParsed(pi) {
         let name = C.fuzzyGet(aliases, pi.raw);
-        if (typeof name !== 'string' || !name) name = P.prettyName(pi.raw);
+        if (typeof name !== 'string' || !name) name = pi.simple ? pi.raw : P.prettyName(pi.raw);
         let assigned = settings.defaultAssign === 'all' ? people() : [], auto = false;
         if (settings.memory) {
             const m = C.fuzzyGet(memory, pi.raw);
@@ -217,11 +217,34 @@
     }
 
     // ---------- Fiş raporu (canlı doğrulama) ----------
+    // Use the same live receipt check everywhere, including when sharing.
+    function receiptCheck() {
+        const r = state.receipt;
+        if (!r) return null;
+        const v = P.validate({ items: state.items, total: r.total, totalKdv: r.totalKdv });
+        const discounts = (r.unparsed || []).filter(u => u.kind === 'discount').length;
+        return { ...v, discounts, needsReview: v.sumOk !== true || discounts > 0 };
+    }
+    function receiptAlert(v, compact) {
+        if (!v || !v.needsReview) return null;
+        const mismatch = v.sumOk === false;
+        const heading = t(mismatch ? 'report.mismatchTitle' : v.discounts ? 'report.discountTitle' : 'report.unknownTitle');
+        const summary = mismatch ? t(v.diff > 0 ? 'report.over' : 'report.under', { diff: C.fmt(Math.abs(v.diff)) }) : t('report.sumUnknown');
+        return h('div', { class: 'receipt-alert ' + (mismatch ? 'mismatch' : 'uncertain'), role: 'status' },
+            h('strong', { class: 'receipt-alert-title' }, '⚠ ' + heading),
+            mismatch ? h('div', { class: 'receipt-alert-amounts' },
+                h('span', null, t('report.itemsRead'), h('b', null, C.fmt(v.itemsSum))),
+                h('span', null, t('report.total'), h('b', null, C.fmt(v.total))),
+                h('span', null, t('report.difference'), h('b', null, C.fmt(Math.abs(v.diff))))) : null,
+            mismatch || v.sumOk !== true ? h('p', null, summary) : null,
+            v.discounts ? h('p', null, t('report.discountUnread', { n: v.discounts })) : null,
+            compact ? h('button', { type: 'button', class: 'btn small', onclick: () => $('#report').scrollIntoView({behavior:'smooth',block:'center'}) }, t('report.review')) : null);
+    }
     function renderReport() {
         const box = $('#report'), r = state.receipt;
         if (!r) { box.hidden = true; box.replaceChildren(); return; }
         box.hidden = false;
-        const v = P.validate({ items: state.items, total: r.total, totalKdv: r.totalKdv });
+        const v = receiptCheck();
         const flagged = state.items.filter(P.isWarn).length;
         const checks = [];
         if (v.sumOk === true) checks.push(['ok', t('report.sumOk', { v: C.fmt(v.total) })]);
@@ -230,12 +253,13 @@
         if (v.kdvOk === true) checks.push(['ok', t('report.kdvOk', { v: C.fmt(r.totalKdv) })]);
         else if (v.kdvOk === false) checks.push(['bad', t('report.kdvBad', { calc: C.fmt(v.kdvComputed), printed: C.fmt(r.totalKdv) })]);
         if (flagged) checks.push(['warn', t('report.flagged', { n: flagged })]);
-        const allGood = v.sumOk === true && v.kdvOk !== false && !flagged;
+        const allGood = !v.needsReview && v.kdvOk !== false && !flagged;
         const field = (label, input) => h('label', { class: 'field' }, h('span', null, label), input);
         const src = r.source ? t('report.src.' + r.source, { n: r.passes || 1 }) : '';
 
-        box.className = 'report' + (allGood ? ' good' : '');
+        box.className = 'report' + (allGood ? ' good' : v.needsReview ? ' needs-review' : '');
         box.replaceChildren(...[
+            receiptAlert(v, false),
             h('div', { class: 'report-head' },
                 field(t('report.merchant'), h('input', { type: 'text', value: r.merchant || '', onchange: e => { r.merchant = e.target.value.trim(); persist(); } })),
                 field(t('report.date'), h('input', { type: 'date', value: r.date || '', onchange: e => { r.date = e.target.value; persist(); } })),
@@ -243,7 +267,7 @@
                 thumbUrl ? h('button', { type: 'button', class: 'thumb', 'aria-label': t('report.view'), onclick: () => { $('#receipt-img').src = thumbUrl; $('#dlg-image').showModal(); } }, h('img', { src: thumbUrl, alt: '' })) : null),
             h('ul', { class: 'checks' }, checks.map(([k, text]) => h('li', { class: k }, h('i', { 'aria-hidden': 'true' }), text))),
             src ? h('p', { class: 'muted src' }, src) : null,
-            (r.unparsed && r.unparsed.length) ? h('details', { class: 'unparsed' }, h('summary', null, t('report.unparsed') + ' (' + r.unparsed.length + ')'),
+            (r.unparsed && r.unparsed.length) ? h('details', { class: 'unparsed', open: v.discounts > 0 }, h('summary', null, t('report.unparsed') + ' (' + r.unparsed.length + ')'),
                 h('ul', null, r.unparsed.map((u, i) => h('li', null, h('code', null, u.text),
                     u.amount != null ? h('button', { type: 'button', class: 'link', onclick: () => addUnparsed(i) }, t('report.addLine')) : null,
                     h('button', { type: 'button', class: 'link', onclick: () => { r.unparsed.splice(i, 1); updateDerived(); } }, t('report.dismiss')))))) : null].filter(Boolean));
@@ -279,6 +303,8 @@
         nodes.push(h('p', { class: 'result-total' }, t('result.totalLine', { v: C.fmt(res.itemsTotal), payer: state.payer })));
         if (res.unassignedCount) nodes.push(h('p', { class: 'alert' }, t('result.unassigned', { n: res.unassignedCount, v: C.fmt(res.unassigned) })));
         else if (!res.transfers.length) nodes.push(h('p', { class: 'muted' }, t('result.nobody')));
+        const review = receiptAlert(receiptCheck(), true);
+        if (review) nodes.unshift(review);
         body.replaceChildren(...nodes);
     }
 
@@ -317,6 +343,9 @@
             });
         }
         if (res.unassignedCount) lines.push('', '⚠ ' + t('result.unassigned', { n: res.unassignedCount, v: C.fmt(res.unassigned) }));
+        const check = receiptCheck();
+        if (check && check.needsReview) lines.unshift('⚠ ' + (check.sumOk === false ? t('report.sumBad', {items:C.fmt(check.itemsSum),total:C.fmt(check.total),diff:C.fmt(Math.abs(check.diff))}) : t('report.review')), '');
+        if (check && check.discounts) lines.unshift('⚠ ' + t('report.discountUnread', {n:check.discounts}));
         return head.concat(lines).join('\n');
     }
     async function copyText(text) {
@@ -384,7 +413,8 @@
         } else if (mode === 'append') { state.receipt = rec; state.items = state.items.concat(items); }
         else { state.receipt = rec; state.items = items; }
         renderItems(); updateDerived();
-        toast(t('toast.scanned', { n: items.length }), { type: 'success', action: { label: t('toast.undo'), fn: undo } });
+        const review = receiptCheck();
+        toast(review && review.needsReview ? t('report.review') : t('toast.scanned', { n: items.length }), { type: review && review.needsReview ? 'error' : 'success', action: { label: t('toast.undo'), fn: undo } });
         $('#items').scrollIntoView({ behavior: 'smooth' });
         return true;
     }
@@ -411,7 +441,7 @@
         } finally { setProgress(null); setBusy(false); }
     }
     async function handleText(text) {
-        const parsed = P.finalize(P.parse(text));
+        const parsed = ReceiptLines.parse(text);
         parsed.source = 'text';
         await applyParsed(parsed);
     }

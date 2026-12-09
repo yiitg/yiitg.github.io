@@ -44,3 +44,6 @@ Veriler yalnızca tarayıcının localStorage'ında durur. “Claude ile oku” 
 ## Lisans
 
 GNU GPL v2.0 — bkz. `LICENSE`.
+
+## Fiyat satırı OCR (deneysel)
+Fotoğraf ve yapıştırılan metin için yıldızlı ürün tutarları esas alınır; barkod, adet/kg, KDV ve ödeme satırları ürün olmaz. İndirim önceki ürüne düşülür. OCR toplamı tutturmak için rakam uydurmaz. Alternatif taramalar denenir. `node tests/receipt-lines.test.js` ile dört gerçek fişin elle yazılmış metinleri ve OCR örnekleri sınanır. Bu test tarayıcı görüntü tanıma doğruluğu garantisi değildir.
