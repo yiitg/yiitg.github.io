@@ -223,7 +223,8 @@
         if (!r) return null;
         const v = P.validate({ items: state.items, total: r.total, totalKdv: r.totalKdv });
         const discounts = (r.unparsed || []).filter(u => u.kind === 'discount').length;
-        return { ...v, discounts, needsReview: v.sumOk !== true || discounts > 0 };
+        const scanIncomplete = (r.unparsed || []).some(u => u.kind === 'scan');
+        return { ...v, discounts, scanIncomplete, needsReview: v.sumOk !== true || discounts > 0 || scanIncomplete };
     }
     function receiptAlert(v, compact) {
         if (!v || !v.needsReview) return null;
@@ -238,6 +239,7 @@
                 h('span', null, t('report.difference'), h('b', null, C.fmt(Math.abs(v.diff))))) : null,
             mismatch || v.sumOk !== true ? h('p', null, summary) : null,
             v.discounts ? h('p', null, t('report.discountUnread', { n: v.discounts })) : null,
+            v.scanIncomplete ? h('p', null, t('toast.ocrRead')) : null,
             compact ? h('button', { type: 'button', class: 'btn small', onclick: () => $('#report').scrollIntoView({behavior:'smooth',block:'center'}) }, t('report.review')) : null);
     }
     function renderReport() {
@@ -419,11 +421,13 @@
         return true;
     }
 
+    let scanning = false;
     async function handleFile(file) {
-        if (!file) return;
-        if (!file.type.startsWith('image/')) return toast(t('toast.notImage'), { type: 'error' });
+        if (!file || scanning) return;
+        if (file.type && !file.type.startsWith('image/') && !/\.(heic|heif|jpg|jpeg|png|webp)$/i.test(file.name || '')) return toast(t('toast.notImage'), { type: 'error' });
+        scanning = true;
         setBusy(true);
-        const url = URL.createObjectURL(file);
+        let url = null;
         try {
             let parsed = null;
             if (settings.useAI && settings.aiKey) {
@@ -431,14 +435,17 @@
                 catch (e) { toast(t('toast.aiFail', { msg: String(e.message).replace(/^ai:/, '').slice(0, 80) }), { type: 'error' }); }
             }
             if (!parsed) parsed = await S.scanImage(file, { mode: settings.mode }, e => setProgress(e.stage, e.progress));
+            url = URL.createObjectURL((parsed && parsed._previewBlob) || file);
+            if (parsed && parsed._previewBlob) delete parsed._previewBlob;
             if (thumbUrl) URL.revokeObjectURL(thumbUrl);
             thumbUrl = url;
             await applyParsed(parsed);
         } catch (e) {
             console.error(e);
-            URL.revokeObjectURL(url);
-            toast(t('toast.scanFail'), { type: 'error' });
-        } finally { setProgress(null); setBusy(false); }
+            if (url) URL.revokeObjectURL(url);
+            const key = {'image-decode':'toast.imageDecode','engine-load':'toast.engineLoad','image-memory':'toast.imageMemory','scan-timeout':'toast.scanTimeout','ocr-read':'toast.ocrRead'}[e.code] || 'toast.scanFail';
+            toast(t(key), { type: 'error' });
+        } finally { scanning = false; setProgress(null); setBusy(false); }
     }
     async function handleText(text) {
         const parsed = ReceiptLines.parse(text);

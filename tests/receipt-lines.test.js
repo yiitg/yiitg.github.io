@@ -117,3 +117,54 @@ const bad=S.parse('SINITZEL %5 *89,99\nTOPLAM *9,00');
 const better=S.parse('SINITZEL %5 *89,99\nİNDİRİM %90 *-80,99');
 assert.equal(S.choose([bad,better]).items[0].total,900);
 console.log('ok cross-pass receipt total');
+
+const noisyRows=[
+ ['MELİS SALATALIK TURSUSU 68 45 *135,99 *v',13599,'MELİS SALATALIK TURSUSU 68'],
+ ['& PO LIO H/ SOAP 5O0ML X5 *125,00 « * ya i',12500,'PO LIO H/ SOAP 5O0ML'],
+ ['SARIMSAK 0 *60,00 © ;',6000,'SARIMSAK'],
+ ['SALATALIK A. X0 *115,07 ğ v A',11507,'SALATALIK A']
+];
+for(const [row,amount,name] of noisyRows){
+ const p=S.parse(row);assert.equal(p.items.length,1,row);assert.equal(p.items[0].total,amount,row);assert.equal(p.items[0].raw,name,row);
+}
+const longReceipt=S.parse('ROKA %0 *60,00\n#145#\nYUSUF AKMANDOR TAZE NOR 40 %5 *125,00\nTORTILLOVE LAVAS 30CM 850G %5 *177,99\nBISLAT ANADOLU KAYA TUZU 5 %5 *88,99\nTHE FAMOUS GROUSE SHERRY C %20 *590,00\nTAT SIKI DOST KET MAYONEZ %16 *168,99\nMUSANIN SUZME YOGURT 500 G %0 *120,00\nLEFKE BAL 500GR KREM BAL %5 *281,99\n'+noisyRows[0][0]+'\nBURCU GARNITUR 570GR %5 *69,99\n'+noisyRows[1][0]+'\n'+noisyRows[2][0]+'\nFAX LIQ SOAP 3 LT ZYNYG %5 *169,99\n0,622 KILOGRAM X 185,00 TL\n'+noisyRows[3][0]+'\nSICAK FISTIK %5 *83,48\nCALIFORNIA BIBER SARI- KIR %0 *51,52\nSOGAN %0 *19,50\nCALIFORNIA BIBER SARI- KIR %0 *42,00\nYESIL CARLI BIBER %0 *12,73\nKIRNI PILIC GOGUS FILET %0 *325,89\n#2900882#\nINDIRIM %10 *-32,59\nTOPKDV *181,56\nTOPLAM *2.791,53');
+assert.equal(longReceipt.items.length,20);assert.equal(longReceipt.total,279153);assert.equal(longReceipt.items.reduce((s,i)=>s+i.total,0),279153);assert.equal(longReceipt.items[19].total,29330);
+assert.equal(S.parse('PRODUCT %5 *12,34 *56,78').items.length,0);
+console.log('ok four reported unread rows, long receipt, ambiguous price');
+
+// Real-photo OCR edge-case regressions (occluded POS slip, post-payment KDV table, noisy qty/star artifacts, multi-pass slot consensus)
+const overlapPos=S.parse('KOOP VISNE NEKTARI 1ILT 410 *166,99\n#86920050501084#\nARCHERS 70CL 420 *759,00\n#50101039263794\nTT. CDy *141,68\nM - *925,99\nSE xe) *925,99');
+assert.deepEqual(overlapPos.items.map(i=>i.total),[16699,75900]);
+assert.equal(overlapPos.total,92599);
+
+const macroKdvTable=S.parse('MANTAR KAYIN PAKET XC «249,99\nCARREFOUR BULASIK SU X16 x84,99\nDV x75,88\nx1 033,93\nKREDI KARTI\nTOPLAM\nKDV TUTARI KDV VE 249,99\nx10,19 x294,98');
+assert.deepEqual(macroKdvTable.items.map(i=>i.total),[24999,8499]);
+assert.equal(macroKdvTable.total,103393);
+
+const qtySpeck=S.parse('2 ADET X 99,99 TL\nBULGUR KÖFTESİ ADET 10 *199,968\nİNDİRİM 490*-179,98\nTOPLAM *20,00');
+assert.deepEqual(qtySpeck.items.map(i=>i.total),[2000]);
+assert.equal(qtySpeck.unparsed.length,0);
+
+const weighedFlush=S.parse('LAZ 0,150 KİLOGRAN X 280,00 T.\nCALIFOANTA BİBER SARZ- KIR S0\n#171#\ne TorLAM *42,00');
+assert.deepEqual(weighedFlush.items.map(i=>i.total),[4200]);
+assert.equal(weighedFlush.total,4200);
+
+const passA=S.parse('ROKA %0 *60,00\nPO LIO H/ SOAP 35 425,00\nTOPLAM *185,00');
+const passB=S.parse('PO LIO H/ SOAP 35 **25,00');
+const mergedPass=S.choose([passA,passB]);
+assert.deepEqual(mergedPass.items.map(i=>i.total),[6000,12500]);
+assert.equal(mergedPass.total,18500);
+
+// Partial & full ** İPTAL ** cancellations + ***TEŞEKKÜRLER*** top header + %00/%05 + short "6 X 54,49" qty
+const iptalPartial=S.parse('7 ADET X 44,99 TL\nHEINZ 400GR SWEETCORN %5 *314,93\n** İPTAL **\nHEINZ 400GR SWEETCORN %5 *-44,99\n0,235 KİLOGRAM X 1.150,00 TL\nDANA YAĞSIZ KIYMA %0 *270,25\nTOPLAM *540,19');
+assert.deepEqual(iptalPartial.items.map(i=>i.total),[26994,27025]);
+assert.equal(iptalPartial.total,54019);
+
+const iptalFull=S.parse('TOP MARUL %0 *55,00\n0,650 KİLOGRAM X 250,00 TL\nSARI FASULYE %0 *162,50\n#185#\n** İPTAL **\n0,650 KİLOGRAM X 250,00 TL\nSARI FASULYE %0 *162,50\nE.WEDEL DARK %10 *114,99\nTOPLAM *169,99');
+assert.deepEqual(iptalFull.items.map(i=>i.total),[5500,11499]);
+assert.equal(iptalFull.total,16999);
+
+const erulkuStyle=S.parse('***TEŞEKKÜRLER***\nERÜLKÜ SUPERMARKET LTD.\n6 X 54,49\nSU 1,5LT %05 *326,94\nEKMEK %00 *174,99\nTOPLAM *501,93\nKDV Orani KDV Dahil Tutar\n%00 *174,99\n%05 *326,94');
+assert.deepEqual(erulkuStyle.items.map(i=>i.total),[32694,17499]);
+assert.equal(erulkuStyle.total,50193);
+console.log('ok real-photo OCR regressions');
