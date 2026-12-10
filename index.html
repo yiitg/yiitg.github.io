@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-shape="round">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PayShare · Fiş okuyan hesap bölüşme</title>
     <meta name="description" content="Market fişini fotoğrafla, kalemleri arkadaşlara ata, kim kime ne kadar borçlu otomatik hesaplansın.">
-    <meta name="theme-color" content="#2340e6">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232340e6'/%3E%3Cpath d='M9 6h14v20l-3.5-2.5L16 26l-3.5-2.5L9 26z' fill='%23fff'/%3E%3Cpath d='M12.5 11h7M12.5 15h7M12.5 19h4' stroke='%232340e6' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+    <meta name="theme-color" content="#111215">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23111215'/%3E%3Cpath d='M9 6h14v20l-3.5-2.5L16 26l-3.5-2.5L9 26z' fill='%23c8ff2e'/%3E%3Cpath d='M12.5 11h7M12.5 15h7M12.5 19h4' stroke='%23111215' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6027942555197594" crossorigin="anonymous"></script>
 </head>
@@ -17,10 +17,16 @@
 <div class="app">
     <header class="top">
         <div class="brand">
-            <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M9 6h14v20l-3.5-2.5L16 26l-3.5-2.5L9 26z"/><path class="ln" d="M12.5 11h7M12.5 15h7M12.5 19h4"/></svg>
-            <h1>PayShare</h1>
+            <div class="mark-wrap" aria-hidden="true">
+                <svg class="mark" viewBox="0 0 32 32"><path d="M8 5h16v22l-4-3-4 3-4-3-4 3z"/><path class="ln" d="M12 11h8M12 15.5h8M12 20h5"/></svg>
+            </div>
+            <div class="brand-text">
+                <h1>PayShare</h1>
+                <span class="brand-tag">FİŞ &amp; HESAP BÖLÜŞME</span>
+            </div>
         </div>
         <nav class="tools" aria-label="Araçlar">
+            <button class="icon-btn" id="btn-shape" type="button" data-i18n-title="nav.shape" data-i18n-aria="nav.shape"><svg viewBox="0 0 24 24"><circle id="ico-round" cx="12" cy="12" r="7.5"/><rect id="ico-sharp" x="5" y="5" width="14" height="14" style="display:none"/></svg></button>
             <button class="icon-btn" id="btn-history" data-i18n-title="nav.history" data-i18n-aria="nav.history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/></svg></button>
             <button class="icon-btn" id="btn-settings" data-i18n-title="nav.settings" data-i18n-aria="nav.settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
             <button class="icon-btn" id="btn-theme" data-i18n-title="nav.theme" data-i18n-aria="nav.theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
@@ -29,12 +35,59 @@
         </nav>
     </header>
 
+    <section class="hero" id="hero" aria-label="Tanıtım">
+        <div class="hero-top">
+            <span class="hero-badge" data-i18n="hero.badge"></span>
+        </div>
+        <h2 class="hero-title" data-i18n="hero.title"></h2>
+        <p class="hero-sub" data-i18n="hero.sub"></p>
+        <div class="hero-steps">
+            <div class="h-step">
+                <span class="h-num">01</span>
+                <div>
+                    <strong data-i18n="hero.s1"></strong>
+                    <small data-i18n="hero.s1d"></small>
+                </div>
+            </div>
+            <div class="h-step">
+                <span class="h-num">02</span>
+                <div>
+                    <strong data-i18n="hero.s2"></strong>
+                    <small data-i18n="hero.s2d"></small>
+                </div>
+            </div>
+            <div class="h-step">
+                <span class="h-num">03</span>
+                <div>
+                    <strong data-i18n="hero.s3"></strong>
+                    <small data-i18n="hero.s3d"></small>
+                </div>
+            </div>
+        </div>
+        <div class="hero-actions">
+            <button class="btn accent-cta" id="btn-hero-upload" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+                <span data-i18n="scan.upload"></span>
+            </button>
+            <button class="btn ghost-cta" id="btn-try-sample" type="button" data-i18n="hero.demo"></button>
+        </div>
+    </section>
+
     <main>
         <section class="panel" id="scan" aria-labelledby="scan-h">
-            <h2 id="scan-h" data-i18n="scan.title"></h2>
-            <div id="dropzone" class="drop" tabindex="0" role="button" data-i18n-aria="scan.pick">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+            <div class="sec-head">
+                <span class="step-pill">01</span>
                 <div>
+                    <h2 id="scan-h" data-i18n="scan.title"></h2>
+                    <p class="sec-sub" data-i18n="scan.sub"></p>
+                </div>
+            </div>
+            <div id="dropzone" class="drop" tabindex="0" role="button" data-i18n-aria="scan.pick">
+                <div class="laser-beam" aria-hidden="true"></div>
+                <div class="drop-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+                </div>
+                <div class="drop-copy">
                     <strong data-i18n="scan.drop"></strong>
                     <span data-i18n="scan.hint"></span>
                 </div>
@@ -43,17 +96,24 @@
                 <button class="btn primary" id="btn-upload" data-i18n="scan.upload"></button>
                 <button class="btn" id="btn-camera" data-i18n="scan.camera"></button>
                 <button class="btn" id="btn-text" data-i18n="scan.text"></button>
+                <button class="btn demo-inline" id="btn-demo-inline" type="button" data-i18n="scan.demo"></button>
             </div>
             <div id="scan-progress" class="progress" hidden>
                 <div class="bar"><i id="scan-bar"></i></div>
                 <p id="scan-stage" role="status"></p>
             </div>
-            <input type="file" id="file-upload" accept="image/*" hidden>
+            <input type="file" id="file-upload" accept="image/*,.heic,.heif" hidden>
             <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
         </section>
 
         <section class="panel" id="people" aria-labelledby="people-h">
-            <h2 id="people-h" data-i18n="people.title"></h2>
+            <div class="sec-head">
+                <span class="step-pill">02</span>
+                <div>
+                    <h2 id="people-h" data-i18n="people.title"></h2>
+                    <p class="sec-sub" data-i18n="people.sub"></p>
+                </div>
+            </div>
             <div id="payer-chips" class="chips" role="radiogroup"></div>
             <div class="guest-row">
                 <span class="muted" data-i18n="people.fixed"></span>
@@ -67,13 +127,25 @@
 
         <section class="slip" id="items" aria-labelledby="items-h">
             <div class="slip-body">
+                <div class="slip-tape" aria-hidden="true"><span>PAYSHARE THERMAL SLIP</span><span>80MM · ÖKC</span></div>
                 <div class="slip-head">
-                    <h2 id="items-h" data-i18n="items.title"></h2>
-                    <span id="items-count" class="muted"></span>
+                    <div class="sec-head compact">
+                        <span class="step-pill">03</span>
+                        <div>
+                            <h2 id="items-h" data-i18n="items.title"></h2>
+                            <p class="sec-sub" data-i18n="items.sub"></p>
+                        </div>
+                    </div>
+                    <div class="slip-badges">
+                        <span id="receipt-stamp" class="receipt-stamp" hidden></span>
+                        <span id="items-count" class="count-pill" hidden></span>
+                    </div>
                 </div>
                 <div id="report" class="report" hidden></div>
                 <div id="item-list" class="item-list"></div>
-                <p id="items-empty" class="empty" data-i18n="items.empty"></p>
+                <div id="items-empty" class="empty-box">
+                    <p class="empty" data-i18n="items.empty"></p>
+                </div>
                 <div class="btn-row slip-tools">
                     <button class="btn" id="btn-add-item"><span data-i18n="items.add"></span> <kbd>Ctrl+X</kbd></button>
                     <button class="btn" id="btn-all" data-i18n="items.everyone"></button>
@@ -85,11 +157,16 @@
         </section>
 
         <section class="panel" id="result" aria-labelledby="result-h">
-            <h2 id="result-h" data-i18n="result.title"></h2>
+            <div class="sec-head">
+                <span class="step-pill hot">04</span>
+                <div>
+                    <h2 id="result-h" data-i18n="result.title"></h2>
+                </div>
+            </div>
             <div id="result-body"></div>
             <div class="btn-row result-tools">
                 <button class="btn primary" id="btn-copy" data-i18n="result.copy"></button>
-                <button class="btn" id="btn-wa" data-i18n="result.whatsapp"></button>
+                <button class="btn wa-btn" id="btn-wa" data-i18n="result.whatsapp"></button>
                 <button class="btn" id="btn-save" data-i18n="result.save"></button>
                 <label class="check"><input type="checkbox" id="chk-detail"> <span data-i18n="result.detail"></span></label>
             </div>

@@ -10,7 +10,7 @@
     const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
     const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* kota dolu olabilir */ } };
 
-    let settings = Object.assign({ mode: 'normal', useAI: false, aiKey: '', aiModel: 'claude-sonnet-5-5', memory: true, defaultAssign: 'none', theme: 'auto', lang: 'tr' }, load(LS.settings, {}));
+    let settings = Object.assign({ mode: 'normal', useAI: false, aiKey: '', aiModel: 'claude-sonnet-5-5', memory: true, defaultAssign: 'none', theme: 'auto', shape: 'round', lang: 'tr' }, load(LS.settings, {}));
     let state = Object.assign({ payer: 'Yiğit', guests: [], items: [], receipt: null }, load(LS.session, {}));
     let aliases = load(LS.aliases, {});
     let memory = load(LS.memory, {});
@@ -75,7 +75,12 @@
 
     function renderPeople() {
         const box = $('#payer-chips');
-        box.replaceChildren(...people().map(p => chip(p, p === state.payer, () => { state.payer = p; renderPeople(); updateDerived(); }, { role: 'radio', 'aria-checked': String(p === state.payer) })));
+        box.replaceChildren(...people().map(p => {
+            const isP = p === state.payer;
+            const el = chip(p, isP, () => { state.payer = p; renderPeople(); updateDerived(); }, { role: 'radio', 'aria-checked': String(isP) });
+            if (isP) el.append(h('em', { class: 'payer-badge' }, t('people.payerTag')));
+            return el;
+        }));
         $('#guest-list').replaceChildren(...state.guests.map(g => h('span', { class: 'guest', style: '--pc:' + colorOf(g) }, h('i', { class: 'dot' }), g,
             h('button', { type: 'button', 'aria-label': g + ' ×', onclick: () => removeGuest(g) }, '×'))));
     }
@@ -129,7 +134,7 @@
 
     function buildRow(it) {
         const warn = P.isWarn(it);
-        const row = h('div', { class: 'item' + (warn ? ' is-warn' : ''), dataset: { id: it.id } });
+        const row = h('div', { class: 'item' + (warn ? ' is-warn' : '') + (!it.assigned.length ? ' is-unassigned' : ''), dataset: { id: it.id } });
         const nameIn = h('input', {
             type: 'text', class: 'in-name', value: it.name, placeholder: t('item.name'), 'aria-label': t('item.name'), title: it.raw ? t('item.raw', { raw: it.raw }) : null,
             onchange: e => { const v = e.target.value.trim(); if (v && v !== it.name) learnAlias(it, v); it.name = v; updateDerived(); }
@@ -177,7 +182,10 @@
         row.append(chips);
         return row;
     }
-    function syncChips(row, it) { $$('.chip[data-p]', row).forEach(b => b.setAttribute('aria-pressed', String(it.assigned.includes(b.dataset.p)))) }
+    function syncChips(row, it) {
+        $$('.chip[data-p]', row).forEach(b => b.setAttribute('aria-pressed', String(it.assigned.includes(b.dataset.p))));
+        row.classList.toggle('is-unassigned', !it.assigned.length);
+    }
     function toggleAssign(it, p, row) {
         it.assigned = it.assigned.includes(p) ? it.assigned.filter(x => x !== p) : it.assigned.concat(p);
         it.auto = false; remember(it); syncChips(row, it); updateDerived();
@@ -243,11 +251,21 @@
             compact ? h('button', { type: 'button', class: 'btn small', onclick: () => $('#report').scrollIntoView({behavior:'smooth',block:'center'}) }, t('report.review')) : null);
     }
     function renderReport() {
-        const box = $('#report'), r = state.receipt;
-        if (!r) { box.hidden = true; box.replaceChildren(); return; }
+        const box = $('#report'), r = state.receipt, stamp = $('#receipt-stamp');
+        if (!r) {
+            box.hidden = true; box.replaceChildren();
+            if (stamp) stamp.hidden = true;
+            return;
+        }
         box.hidden = false;
         const v = receiptCheck();
         const flagged = state.items.filter(P.isWarn).length;
+        if (stamp) {
+            stamp.hidden = false;
+            const okStamp = !v.needsReview && v.sumOk === true;
+            stamp.className = 'receipt-stamp' + (okStamp ? '' : ' warn');
+            stamp.textContent = t(okStamp ? 'report.stampOk' : 'report.stampCheck');
+        }
         const checks = [];
         if (v.sumOk === true) checks.push(['ok', t('report.sumOk', { v: C.fmt(v.total) })]);
         else if (v.sumOk === false) checks.push(['bad', t('report.sumBad', { items: C.fmt(v.itemsSum), total: C.fmt(v.total), diff: C.fmt(Math.abs(v.diff)) })]);
@@ -288,25 +306,34 @@
         const body = $('#result-body');
         if (!state.items.length) { body.replaceChildren(h('p', { class: 'empty' }, t('result.empty'))); return; }
         const res = C.compute(state.items, people(), state.payer);
-        const nodes = people().map(p => {
+        const nodes = [];
+        const review = receiptAlert(receiptCheck(), true);
+        if (review) nodes.push(review);
+        if (res.transfers.length) {
+            nodes.push(h('p', { class: 'sub-label' }, t('result.transfersTitle')));
+            nodes.push(h('div', { class: 'transfer-cards' }, res.transfers.map(tr =>
+                h('div', { class: 't-card' },
+                    h('span', { class: 't-route' }, tr.from, h('i', { class: 't-arrow', 'aria-hidden': 'true' }, '→'), tr.to),
+                    h('b', { class: 't-val' }, C.fmt(tr.amount))))));
+        }
+        nodes.push(h('p', { class: 'sub-label' }, t('result.breakdownTitle')));
+        people().forEach(p => {
             const r = res.per[p], isPayer = p === state.payer;
             let action = '';
             if (isPayer) action = t('result.share');
             else if (r.total > 0) action = t('result.give', { to: state.payer });
             else if (r.total < 0) action = t('result.get', { from: p });
             const amount = isPayer || r.total >= 0 ? r.total : -r.total;
-            return h('details', { class: 'person' + (isPayer ? ' payer' : '') + (!r.total ? ' zero' : ''), style: '--pc:' + colorOf(p) },
+            nodes.push(h('details', { class: 'person' + (isPayer ? ' payer' : '') + (!r.total ? ' zero' : ''), style: '--pc:' + colorOf(p) },
                 h('summary', null,
                     h('span', { class: 'who' }, h('i', { class: 'dot' }), p, isPayer ? h('em', null, t('result.paid')) : null),
                     h('span', { class: 'amt' }, C.fmt(amount)),
                     h('span', { class: 'act' }, r.total ? action : '')),
-                r.items.length ? h('ul', { class: 'share-list' }, r.items.map(x => h('li', null, h('span', null, x.name || '—'), x.n > 1 ? h('small', null, '÷' + x.n) : null, h('b', null, C.fmt(x.share))))) : null);
+                r.items.length ? h('ul', { class: 'share-list' }, r.items.map(x => h('li', null, h('span', null, x.name || '—'), x.n > 1 ? h('small', null, '÷' + x.n) : null, h('b', null, C.fmt(x.share))))) : null));
         });
         nodes.push(h('p', { class: 'result-total' }, t('result.totalLine', { v: C.fmt(res.itemsTotal), payer: state.payer })));
         if (res.unassignedCount) nodes.push(h('p', { class: 'alert' }, t('result.unassigned', { n: res.unassignedCount, v: C.fmt(res.unassigned) })));
         else if (!res.transfers.length) nodes.push(h('p', { class: 'muted' }, t('result.nobody')));
-        const review = receiptAlert(receiptCheck(), true);
-        if (review) nodes.unshift(review);
         body.replaceChildren(...nodes);
     }
 
@@ -324,8 +351,12 @@
     function updateDerived() {
         const total = state.items.reduce((s, i) => s + (i.total || 0), 0);
         $('#items-total').textContent = C.fmt(total);
-        $('#items-count').textContent = state.items.length ? t('items.count', { n: state.items.length }) : '';
+        const cntEl = $('#items-count');
+        cntEl.textContent = state.items.length ? t('items.count', { n: state.items.length }) : '';
+        cntEl.hidden = !state.items.length;
         $('#items-empty').hidden = state.items.length > 0;
+        const hero = $('#hero');
+        if (hero) hero.classList.toggle('has-items', state.items.length > 0);
         $$('.item').forEach(row => { const it = state.items.find(i => i.id === row.dataset.id); if (it) row.classList.toggle('is-warn', P.isWarn(it)); });
         renderReport(); renderResult(); renderDock(); persist();
     }
@@ -486,6 +517,24 @@ NAKİT ÖDEME TUTARI *2.469,14`;
         if (settings.theme === 'auto') document.documentElement.removeAttribute('data-theme');
         else document.documentElement.dataset.theme = settings.theme;
     }
+    function applyShape() {
+        const sh = settings.shape === 'sharp' ? 'sharp' : 'round';
+        document.documentElement.dataset.shape = sh;
+        if ($('#ico-round')) $('#ico-round').style.display = sh === 'sharp' ? 'none' : '';
+        if ($('#ico-sharp')) $('#ico-sharp').style.display = sh === 'sharp' ? '' : 'none';
+    }
+    async function runLiveDemo() {
+        await handleText(SAMPLE);
+        const ps = people();
+        if (ps.length >= 2 && state.items.length && state.items.every(i => !i.assigned.length)) {
+            state.items.forEach((it, idx) => {
+                if (idx % 4 === 0) it.assigned = ps.slice();
+                else if (idx % 3 === 0) it.assigned = [ps[0], ps[1]];
+                else it.assigned = [ps[idx % ps.length]];
+            });
+            renderItems(); updateDerived();
+        }
+    }
     const saveSettings = () => store(LS.settings, settings);
 
     function bindUI() {
@@ -499,6 +548,13 @@ NAKİT ÖDEME TUTARI *2.469,14`;
             const dark = settings.theme === 'dark' || (settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
             settings.theme = dark ? 'light' : 'dark'; saveSettings(); applyTheme();
         };
+        if ($('#btn-shape')) $('#btn-shape').onclick = () => {
+            settings.shape = settings.shape === 'sharp' ? 'round' : 'sharp';
+            saveSettings(); applyShape();
+        };
+        if ($('#btn-hero-upload')) $('#btn-hero-upload').onclick = () => $('#file-upload').click();
+        if ($('#btn-try-sample')) $('#btn-try-sample').onclick = runLiveDemo;
+        if ($('#btn-demo-inline')) $('#btn-demo-inline').onclick = runLiveDemo;
         $('#btn-help').onclick = () => $('#dlg-help').showModal();
         $('#link-privacy').onclick = e => { e.preventDefault(); $('#dlg-privacy').showModal(); };
         $('#btn-history').onclick = () => { renderHistory(); $('#dlg-history').showModal(); };
@@ -583,6 +639,7 @@ NAKİT ÖDEME TUTARI *2.469,14`;
     // ---------- Başlat ----------
     sanitize();
     applyTheme();
+    applyShape();
     bindUI();
     renderAll();
 })();
