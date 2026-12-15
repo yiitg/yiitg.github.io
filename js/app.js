@@ -6,25 +6,62 @@
     const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
     // ---------- Depolama ----------
-    const LS = { session: 'payshare.session.v2', settings: 'payshare.settings.v2', history: 'payshare.history.v2', aliases: 'payshare.aliases.v1', memory: 'payshare.memory.v1' };
+    const LS = {
+        session: 'payshare.session.v2',
+        settings: 'payshare.settings.v2',
+        history: 'payshare.history.v2',
+        aliases: 'payshare.aliases.v1',
+        memory: 'payshare.memory.v1',
+        ibans: 'payshare.ibans.v1'
+    };
     const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
     const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* kota dolu olabilir */ } };
 
-    let settings = Object.assign({ mode: 'normal', useAI: false, aiKey: '', aiModel: 'claude-sonnet-5-5', memory: true, defaultAssign: 'none', theme: 'auto', shape: 'round', lang: 'tr' }, load(LS.settings, {}));
-    let state = Object.assign({ payer: 'Yiğit', guests: [], items: [], receipt: null }, load(LS.session, {}));
+    let settings = Object.assign(
+        { mode: 'normal', useAI: false, aiKey: '', aiModel: 'claude-sonnet-5-5', memory: true, defaultAssign: 'none', theme: 'auto', shape: 'round', lang: 'tr', hiddenFixed: [] },
+        load(LS.settings, {})
+    );
+    const savedSession = load(LS.session, {});
+    let state = Object.assign(
+        { payer: 'Yiğit', guests: [], hiddenFixed: settings.hiddenFixed || [], items: [], receipt: null },
+        savedSession
+    );
+    if (!Array.isArray(savedSession.hiddenFixed)) state.hiddenFixed = Array.isArray(settings.hiddenFixed) ? settings.hiddenFixed.slice() : [];
+
     let aliases = load(LS.aliases, {});
     let memory = load(LS.memory, {});
+    let ibans = load(LS.ibans, {});
     let thumbUrl = null, undoSnap = null, saveTimer = null;
+    let editPeopleMode = false, ibanOpen = false, lastIbanPayer = null;
+    let itemFilter = 'all', itemQuery = '';
 
-    const people = () => C.FIXED_PEOPLE.concat(state.guests);
+    const people = () => C.FIXED_PEOPLE.filter(p => !(state.hiddenFixed || []).includes(p)).concat(state.guests);
     function sanitize() {
-        state.guests = (state.guests || []).filter(g => typeof g === 'string' && !C.FIXED_PEOPLE.includes(g));
-        state.items = (state.items || []).map(it => Object.assign({ id: uid(), raw: '', name: '', qty: 1, unit: null, total: 0, kdv: null, flags: [], alt: null, assigned: [] }, it,
-            { assigned: (it.assigned || []).filter(p => people().includes(p)) }));
-        if (!people().includes(state.payer)) state.payer = 'Yiğit';
+        state.hiddenFixed = Array.isArray(state.hiddenFixed)
+            ? Array.from(new Set(state.hiddenFixed.filter(g => typeof g === 'string' && C.FIXED_PEOPLE.includes(g))))
+            : [];
+        state.guests = (state.guests || []).filter(g => typeof g === 'string' && g.trim() && !C.FIXED_PEOPLE.includes(g));
+        if (!people().length) state.hiddenFixed = [];
+        const active = people();
+        state.items = (state.items || []).map(it => Object.assign(
+            { id: uid(), raw: '', name: '', qty: 1, unit: null, total: 0, kdv: null, flags: [], alt: null, assigned: [] },
+            it,
+            { assigned: (it.assigned || []).filter(p => active.includes(p)) }
+        ));
+        if (!active.includes(state.payer)) state.payer = active[0] || 'Yiğit';
     }
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store(LS.session, { payer: state.payer, guests: state.guests, items: state.items, receipt: state.receipt }), 250); };
+    const persist = () => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => store(LS.session, {
+            payer: state.payer,
+            guests: state.guests,
+            hiddenFixed: state.hiddenFixed,
+            items: state.items,
+            receipt: state.receipt
+        }), 250);
+    };
+    const saveSettings = () => store(LS.settings, settings);
 
     // ---------- i18n ----------
     function t(key, vars) {
@@ -67,45 +104,106 @@
         setTimeout(() => el.remove(), opts.action ? 7000 : 3800);
     }
 
-    // ---------- Kişiler ----------
-    const PEOPLE_COLORS = { 'Rüzgar': '#0e9f8e', 'Emre': '#7a5af8', 'Yavuz': '#e08a1e', 'Yiğit': '#e0457b' };
-    const GUEST_COLORS = ['#2f7be5', '#7aa11a', '#a0785a', '#5b7c99', '#c24fb0', '#d4a017'];
+    // ---------- Kişiler & İsteğe Bağlı IBAN ----------
+    const PEOPLE_COLORS = { 'Rüzgar': '#0e8547', 'Emre': '#1a64db', 'Yavuz': '#8b2fc9', 'Yiğit': '#d63626' };
+    const GUEST_COLORS = ['#c96a04', '#0b8499', '#cc2570', '#568203', '#4a43c9', '#8a4f2b'];
     const colorOf = n => PEOPLE_COLORS[n] || GUEST_COLORS[Math.max(0, state.guests.indexOf(n)) % GUEST_COLORS.length];
     const chip = (name, pressed, onclick, extra) => h('button', Object.assign({ type: 'button', class: 'chip', style: '--pc:' + colorOf(name), 'aria-pressed': String(!!pressed), onclick }, extra || {}), h('i', { class: 'dot' }), name);
 
+    function formatIban(raw) {
+        const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 34);
+        return clean.replace(/(.{4})/g, '$1 ').trim();
+    }
+    const currentPayerIban = () => (ibans[state.payer] || '').trim();
+
+    function syncIbanUI(forceInput) {
+        const val = currentPayerIban();
+        const lbl = $('#iban-label'), inp = $('#iban-input'), badge = $('#iban-badge'), box = $('#iban-box'), tog = $('#iban-toggle');
+        if (lbl) lbl.textContent = t('people.ibanLabel', { name: state.payer });
+        if (inp && (forceInput || lastIbanPayer !== state.payer || document.activeElement !== inp)) {
+            inp.value = val;
+            lastIbanPayer = state.payer;
+        }
+        if (badge) badge.hidden = !val;
+        if (box) box.hidden = !ibanOpen;
+        if (tog) tog.setAttribute('aria-expanded', String(ibanOpen));
+        const chkWrap = $('#chk-iban-wrap'), copyBtn = $('#btn-copy-iban');
+        if (chkWrap) chkWrap.hidden = !val;
+        if (copyBtn) copyBtn.hidden = !val;
+    }
+
     function renderPeople() {
+        const panel = $('#people'), editBtn = $('#btn-edit-people'), restoreBtn = $('#btn-restore-people');
+        if (panel) panel.classList.toggle('is-editing', editPeopleMode);
+        if (editBtn) {
+            editBtn.textContent = t(editPeopleMode ? 'people.editDone' : 'people.edit');
+            editBtn.classList.toggle('active', editPeopleMode);
+        }
+        if (restoreBtn) restoreBtn.hidden = !(state.hiddenFixed && state.hiddenFixed.length);
+
         const box = $('#payer-chips');
         box.replaceChildren(...people().map(p => {
             const isP = p === state.payer;
             const el = chip(p, isP, () => { state.payer = p; renderPeople(); updateDerived(); }, { role: 'radio', 'aria-checked': String(isP) });
             if (isP) el.append(h('em', { class: 'payer-badge' }, t('people.payerTag')));
-            return el;
+            if (!editPeopleMode) return el;
+            return h('span', { class: 'chip-wrap' },
+                el,
+                h('button', { type: 'button', class: 'chip-rm', 'aria-label': p + ' ×', title: p + ' ×', onclick: () => removePerson(p) }, '×'));
         }));
-        $('#guest-list').replaceChildren(...state.guests.map(g => h('span', { class: 'guest', style: '--pc:' + colorOf(g) }, h('i', { class: 'dot' }), g,
-            h('button', { type: 'button', 'aria-label': g + ' ×', onclick: () => removeGuest(g) }, '×'))));
+        syncIbanUI(false);
     }
+
     function addGuest(name) {
         name = name.trim().replace(/\s+/g, ' ');
+        if (!name) return toast(t('toast.guestInvalid'), { type: 'error' });
+        const hiddenMatch = (state.hiddenFixed || []).find(p => C.fold(p) === C.fold(name));
+        if (hiddenMatch) {
+            state.hiddenFixed = state.hiddenFixed.filter(p => p !== hiddenMatch);
+            settings.hiddenFixed = state.hiddenFixed.slice();
+            saveSettings();
+            renderPeople(); renderItems(); updateDerived();
+            return;
+        }
         const taken = people().some(p => C.fold(p) === C.fold(name));
-        if (!name || taken) return toast(t('toast.guestInvalid'), { type: 'error' });
+        if (taken) return toast(t('toast.guestInvalid'), { type: 'error' });
         state.guests.push(name);
         renderPeople(); renderItems(); updateDerived();
     }
-    function removeGuest(name) {
+
+    function removePerson(name) {
+        if (people().length <= 1) return toast(t('people.minOne'), { type: 'error' });
         snapshotForUndo();
-        state.guests = state.guests.filter(g => g !== name);
+        if (C.FIXED_PEOPLE.includes(name)) {
+            if (!state.hiddenFixed.includes(name)) state.hiddenFixed.push(name);
+            settings.hiddenFixed = state.hiddenFixed.slice();
+            saveSettings();
+        } else {
+            state.guests = state.guests.filter(g => g !== name);
+        }
         state.items.forEach(it => (it.assigned = it.assigned.filter(p => p !== name)));
-        if (state.payer === name) state.payer = 'Yiğit';
+        if (state.payer === name) state.payer = people()[0] || 'Yiğit';
         renderPeople(); renderItems(); updateDerived();
         toast(name, { action: { label: t('toast.undo'), fn: undo } });
     }
 
     // ---------- Geri al ----------
-    const snapshotForUndo = () => { undoSnap = JSON.stringify({ payer: state.payer, guests: state.guests, items: state.items, receipt: state.receipt }); };
+    const snapshotForUndo = () => {
+        undoSnap = JSON.stringify({
+            payer: state.payer,
+            guests: state.guests,
+            hiddenFixed: state.hiddenFixed,
+            items: state.items,
+            receipt: state.receipt
+        });
+    };
     function undo() {
         if (!undoSnap) return;
         Object.assign(state, JSON.parse(undoSnap));
-        sanitize(); renderAll();
+        sanitize();
+        settings.hiddenFixed = state.hiddenFixed.slice();
+        saveSettings();
+        renderAll();
     }
 
     // ---------- Kalemler ----------
@@ -132,9 +230,21 @@
             : t('item.qty', { q: it.qty, u: C.fmt(it.unit) });
     };
 
+    function itemStripe(it) {
+        if (!it.assigned || !it.assigned.length) return 'var(--line)';
+        if (it.assigned.length === 1) return colorOf(it.assigned[0]);
+        const cols = it.assigned.map(colorOf), step = 100 / cols.length;
+        return 'linear-gradient(180deg, ' + cols.map((c, i) => `${c} ${(i * step).toFixed(1)}% ${((i + 1) * step).toFixed(1)}%`).join(', ') + ')';
+    }
+
     function buildRow(it) {
         const warn = P.isWarn(it);
-        const row = h('div', { class: 'item' + (warn ? ' is-warn' : '') + (!it.assigned.length ? ' is-unassigned' : ''), dataset: { id: it.id } });
+        const row = h('div', {
+            class: 'item' + (warn ? ' is-warn' : '') + (!it.assigned.length ? ' is-unassigned' : ''),
+            dataset: { id: it.id }
+        });
+        row.style.setProperty('--stripe', itemStripe(it));
+
         const nameIn = h('input', {
             type: 'text', class: 'in-name', value: it.name, placeholder: t('item.name'), 'aria-label': t('item.name'), title: it.raw ? t('item.raw', { raw: it.raw }) : null,
             onchange: e => { const v = e.target.value.trim(); if (v && v !== it.name) learnAlias(it, v); it.name = v; updateDerived(); }
@@ -177,14 +287,17 @@
         if (warn && it.raw) hints.push(h('p', { class: 'hint raw' }, t('item.raw', { raw: it.raw })));
         if (hints.length) row.append(h('div', { class: 'item-hints' }, hints));
 
-        const chips = h('div', { class: 'chips small', role: 'group' }, people().map(p => chip(p, it.assigned.includes(p), () => toggleAssign(it, p, row), { dataset: { p } })),
+        const chips = h('div', { class: 'chips small', role: 'group' },
+            people().map(p => chip(p, it.assigned.includes(p), () => toggleAssign(it, p, row), { dataset: { p } })),
             h('button', { type: 'button', class: 'chip all', onclick: () => toggleAll(it, row) }, t('item.all')));
         row.append(chips);
         return row;
     }
+
     function syncChips(row, it) {
         $$('.chip[data-p]', row).forEach(b => b.setAttribute('aria-pressed', String(it.assigned.includes(b.dataset.p))));
         row.classList.toggle('is-unassigned', !it.assigned.length);
+        row.style.setProperty('--stripe', itemStripe(it));
     }
     function toggleAssign(it, p, row) {
         it.assigned = it.assigned.includes(p) ? it.assigned.filter(x => x !== p) : it.assigned.concat(p);
@@ -195,11 +308,14 @@
         it.auto = false; remember(it); syncChips(row, it); updateDerived();
     }
     function addItem() {
+        itemFilter = 'all';
+        itemQuery = '';
+        if ($('#item-search')) $('#item-search').value = '';
         const it = newItem();
         state.items.push(it);
-        const row = buildRow(it);
-        $('#item-list').append(row);
-        $('.in-name', row).focus();
+        renderItems();
+        const row = $('.item[data-id="' + it.id + '"]');
+        if (row) $('.in-name', row).focus();
         updateDerived();
     }
     function removeItem(id) {
@@ -207,6 +323,8 @@
         state.items = state.items.filter(i => i.id !== id);
         const row = $('.item[data-id="' + id + '"]');
         if (row) row.remove();
+        if (!state.items.length) { itemFilter = 'all'; itemQuery = ''; }
+        renderItems();
         updateDerived();
         toast(t('toast.itemRemoved'), { action: { label: t('toast.undo'), fn: undo } });
     }
@@ -219,13 +337,66 @@
         renderItems(); updateDerived();
         toast(t('toast.split'), { action: { label: t('toast.undo'), fn: undo } });
     }
+
+    function filteredItems() {
+        let list = state.items;
+        if (itemFilter === 'unassigned') list = list.filter(i => !i.assigned.length);
+        else if (itemFilter === 'warn') list = list.filter(P.isWarn);
+        const q = itemQuery.trim();
+        if (q) {
+            const fq = C.fold(q);
+            list = list.filter(i => C.fold(i.name || i.raw || '').includes(fq));
+        }
+        return list;
+    }
+
     function renderItems() {
-        $('#item-list').replaceChildren(...state.items.map(buildRow));
+        const list = filteredItems();
+        $('#item-list').replaceChildren(...list.map(buildRow));
         $('#items-empty').hidden = state.items.length > 0;
+        const fe = $('#items-filter-empty');
+        if (fe) fe.hidden = !(state.items.length > 0 && list.length === 0);
+    }
+
+    function updateItemControls() {
+        const total = state.items.length;
+        const assignedCount = state.items.filter(i => i.assigned.length > 0).length;
+        const unassignedCount = total - assignedCount;
+        const warnCount = state.items.filter(P.isWarn).length;
+
+        const prog = $('#assign-progress');
+        if (prog) {
+            prog.hidden = !total;
+            if (total > 0) {
+                const pct = Math.round((assignedCount / total) * 100);
+                const done = assignedCount === total;
+                prog.classList.toggle('done', done);
+                $('#assign-prog-text').textContent = done ? t('items.progressDone') : t('items.progress', { done: assignedCount, total });
+                $('#assign-prog-pct').textContent = pct + '%';
+                $('#assign-prog-fill').style.width = pct + '%';
+            }
+        }
+
+        const ctrl = $('#item-controls');
+        if (ctrl) {
+            ctrl.hidden = !total;
+            $('#cnt-all').textContent = String(total);
+            $('#cnt-unassigned').textContent = String(unassignedCount);
+            $('#cnt-warn').textContent = String(warnCount);
+            $$('.f-pill', ctrl).forEach(b => {
+                b.classList.toggle('active', b.dataset.filter === itemFilter);
+                if (b.dataset.filter === 'warn') b.classList.toggle('has-warn', warnCount > 0);
+            });
+            const sw = $('#item-search-wrap');
+            if (sw) sw.hidden = total < 6;
+            if (total < 6 && itemQuery) {
+                itemQuery = '';
+                if ($('#item-search')) $('#item-search').value = '';
+            }
+        }
     }
 
     // ---------- Fiş raporu (canlı doğrulama) ----------
-    // Use the same live receipt check everywhere, including when sharing.
     function receiptCheck() {
         const r = state.receipt;
         if (!r) return null;
@@ -248,7 +419,7 @@
             mismatch || v.sumOk !== true ? h('p', null, summary) : null,
             v.discounts ? h('p', null, t('report.discountUnread', { n: v.discounts })) : null,
             v.scanIncomplete ? h('p', null, t('toast.ocrRead')) : null,
-            compact ? h('button', { type: 'button', class: 'btn small', onclick: () => $('#report').scrollIntoView({behavior:'smooth',block:'center'}) }, t('report.review')) : null);
+            compact ? h('button', { type: 'button', class: 'btn small', onclick: () => $('#report').scrollIntoView({ behavior: 'smooth', block: 'center' }) }, t('report.review')) : null);
     }
     function renderReport() {
         const box = $('#report'), r = state.receipt, stamp = $('#receipt-stamp');
@@ -301,7 +472,7 @@
         renderItems(); updateDerived();
     }
 
-    // ---------- Sonuç ----------
+    // ---------- Sonuç & Oransal Harcama Dağılımı ----------
     function renderResult() {
         const body = $('#result-body');
         if (!state.items.length) { body.replaceChildren(h('p', { class: 'empty' }, t('result.empty'))); return; }
@@ -309,13 +480,52 @@
         const nodes = [];
         const review = receiptAlert(receiptCheck(), true);
         if (review) nodes.push(review);
+
+        // Oransal harcama dağılım çubuğu
+        if (res.itemsTotal > 0) {
+            const segs = [];
+            const leg = [];
+            people().forEach(p => {
+                const amt = res.per[p].total;
+                if (amt <= 0) return;
+                const pct = Math.round((amt / res.itemsTotal) * 100);
+                segs.push(h('span', {
+                    class: 'dist-seg',
+                    style: `flex-grow:${amt};--pc:${colorOf(p)}`,
+                    title: `${p}: ${C.fmt(amt)} (%${pct})`
+                }));
+                leg.push(h('span', { class: 'dist-item', style: '--pc:' + colorOf(p) },
+                    h('i', { class: 'dist-dot' }), p, h('em', null, '%' + pct)));
+            });
+            if (res.unassigned > 0) {
+                const upct = Math.round((res.unassigned / res.itemsTotal) * 100);
+                segs.push(h('span', {
+                    class: 'dist-seg unassigned',
+                    style: `flex-grow:${res.unassigned}`,
+                    title: `${t('result.unassignedShort')}: ${C.fmt(res.unassigned)} (%${upct})`
+                }));
+                leg.push(h('span', { class: 'dist-item' },
+                    h('i', { class: 'dist-dot', style: '--pc:var(--line-strong)' }), t('result.unassignedShort'), h('em', null, '%' + upct)));
+            }
+            if (segs.length) {
+                nodes.push(h('div', { class: 'dist-wrap' },
+                    h('p', { class: 'sub-label' }, t('result.shareDist')),
+                    h('div', { class: 'dist-bar', role: 'img', 'aria-label': t('result.shareDist') }, segs),
+                    h('div', { class: 'dist-legend' }, leg)));
+            }
+        }
+
         if (res.transfers.length) {
             nodes.push(h('p', { class: 'sub-label' }, t('result.transfersTitle')));
             nodes.push(h('div', { class: 'transfer-cards' }, res.transfers.map(tr =>
                 h('div', { class: 't-card' },
-                    h('span', { class: 't-route' }, tr.from, h('i', { class: 't-arrow', 'aria-hidden': 'true' }, '→'), tr.to),
+                    h('span', { class: 't-route' },
+                        h('i', { class: 't-dot', style: '--pc:' + colorOf(tr.from) }), tr.from,
+                        h('i', { class: 't-arrow', 'aria-hidden': 'true' }, '→'),
+                        h('i', { class: 't-dot', style: '--pc:' + colorOf(tr.to) }), tr.to),
                     h('b', { class: 't-val' }, C.fmt(tr.amount))))));
         }
+
         nodes.push(h('p', { class: 'sub-label' }, t('result.breakdownTitle')));
         people().forEach(p => {
             const r = res.per[p], isPayer = p === state.payer;
@@ -358,12 +568,17 @@
         const hero = $('#hero');
         if (hero) hero.classList.toggle('has-items', state.items.length > 0);
         $$('.item').forEach(row => { const it = state.items.find(i => i.id === row.dataset.id); if (it) row.classList.toggle('is-warn', P.isWarn(it)); });
-        renderReport(); renderResult(); renderDock(); persist();
+        updateItemControls();
+        renderReport();
+        renderResult();
+        renderDock();
+        syncIbanUI(false);
+        persist();
     }
     function renderAll() { applyI18n(); renderPeople(); renderItems(); updateDerived(); }
 
-    // ---------- Paylaşım ----------
-    function shareText(detail) {
+    // ---------- Paylaşım (Metin, WhatsApp, IBAN & PNG Görsel Fiş Kartı) ----------
+    function shareText(detail, includeIban) {
         const res = C.compute(state.items, people(), state.payer), r = state.receipt || {};
         const head = ['PayShare' + (r.merchant ? ' · ' + r.merchant : '') + (r.date ? ' · ' + r.date.split('-').reverse().join('.') : ''), t('result.totalLine', { v: C.fmt(res.itemsTotal), payer: state.payer }), ''];
         const lines = res.transfers.map(x => `${x.from} → ${x.to}: ${C.fmt(x.amount)}`);
@@ -375,16 +590,351 @@
                 pr.items.forEach(x => lines.push(`  ${x.name || '—'}${x.n > 1 ? ' ÷' + x.n : ''}: ${C.fmt(x.share)}`));
             });
         }
+        const iban = includeIban ? currentPayerIban() : '';
+        if (iban) lines.push('', `IBAN (${state.payer}): ${iban}`);
         if (res.unassignedCount) lines.push('', '⚠ ' + t('result.unassigned', { n: res.unassignedCount, v: C.fmt(res.unassigned) }));
         const check = receiptCheck();
-        if (check && check.needsReview) lines.unshift('⚠ ' + (check.sumOk === false ? t('report.sumBad', {items:C.fmt(check.itemsSum),total:C.fmt(check.total),diff:C.fmt(Math.abs(check.diff))}) : t('report.review')), '');
-        if (check && check.discounts) lines.unshift('⚠ ' + t('report.discountUnread', {n:check.discounts}));
+        if (check && check.needsReview) lines.unshift('⚠ ' + (check.sumOk === false ? t('report.sumBad', { items: C.fmt(check.itemsSum), total: C.fmt(check.total), diff: C.fmt(Math.abs(check.diff)) }) : t('report.review')), '');
+        if (check && check.discounts) lines.unshift('⚠ ' + t('report.discountUnread', { n: check.discounts }));
         return head.concat(lines).join('\n');
     }
-    async function copyText(text) {
+
+    async function copyText(text, toastKey) {
         try { await navigator.clipboard.writeText(text); }
         catch (e) { const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
-        toast(t('toast.copied'), { type: 'success' });
+        toast(t(toastKey || 'toast.copied'), { type: 'success' });
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+        r = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function downloadPngCard() {
+        if (!state.items.length) return toast(t('toast.nothingToCopy'), { type: 'error' });
+        const res = C.compute(state.items, people(), state.payer);
+        const r = state.receipt || {};
+        const includeIban = !!($('#chk-iban') && $('#chk-iban').checked);
+        const iban = includeIban ? currentPayerIban() : '';
+        const activePeople = people().filter(p => res.per[p].total !== 0);
+        const transfers = res.transfers || [];
+
+        const W = 760;
+        const padX = 40;
+        const innerW = W - padX * 2;
+        const headerH = 114;
+        const summaryH = 98;
+        const distH = res.itemsTotal > 0 ? 58 : 0;
+        const transfersH = transfers.length ? (34 + transfers.length * 58 + 10) : 52;
+        const breakdownH = activePeople.length ? (42 + activePeople.length * 36 + 12) : 0;
+        const warnH = res.unassignedCount ? 52 : 0;
+        const ibanH = iban ? 76 : 0;
+        const footH = 74;
+        const H = 26 + headerH + summaryH + distH + transfersH + breakdownH + warnH + ibanH + footH + 26;
+
+        const scale = 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = W * scale;
+        canvas.height = H * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        const sans = '"Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif';
+        const serif = 'Fraunces, Georgia, serif';
+        const mono = '"IBM Plex Mono", ui-monospace, Consolas, monospace';
+
+        // Dış kese kâğıdı çerçeve
+        ctx.fillStyle = '#EAE0CF';
+        ctx.fillRect(0, 0, W, H);
+
+        // Üst ince market tentesi şeridi
+        const stripes = [
+            ['#144833', 32], ['#FAF4E6', 10], ['#C84B28', 22], ['#FAF4E6', 10], ['#E5B63C', 14], ['#FAF4E6', 10]
+        ];
+        for (let sx = 0; sx < W;) {
+            for (const [col, sw] of stripes) {
+                if (sx >= W) break;
+                ctx.fillStyle = col;
+                ctx.fillRect(sx, 0, sw, 8);
+                sx += sw;
+            }
+        }
+
+        // İç kasa fişi kartı
+        const cardX = 24, cardY = 24, cardW = W - 48, cardH = H - 48;
+        ctx.save();
+        ctx.shadowColor = 'rgba(28, 22, 14, 0.16)';
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 10;
+        drawRoundRect(ctx, cardX, cardY, cardW, cardH, 18);
+        ctx.fillStyle = '#FFFDF9';
+        ctx.fill();
+        ctx.restore();
+
+        // Koyu manav yeşili üst başlık alanı
+        ctx.save();
+        drawRoundRect(ctx, cardX, cardY, cardW, cardH, 18);
+        ctx.clip();
+
+        const grad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
+        grad.addColorStop(0, '#12422E');
+        grad.addColorStop(1, '#1C5F44');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cardX, cardY, cardW, headerH);
+
+        // Altın ince ayırıcı
+        ctx.fillStyle = '#F0C451';
+        ctx.fillRect(cardX, cardY + headerH - 3, cardW, 3);
+
+        // Marka & İşyeri/Tarih
+        ctx.fillStyle = '#FBF6EA';
+        ctx.font = '700 30px ' + serif;
+        ctx.textAlign = 'left';
+        ctx.fillText('PayShare', cardX + 28, cardY + 52);
+
+        ctx.fillStyle = '#F0C451';
+        ctx.font = '600 12px ' + mono;
+        ctx.fillText(t('result.pngSub'), cardX + 28, cardY + 76);
+
+        const dateStr = r.date ? r.date.split('-').reverse().join('.') : new Date().toLocaleDateString(settings.lang === 'tr' ? 'tr-TR' : 'en-GB');
+        const merchant = (r.merchant || '').slice(0, 32);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#FBF6EA';
+        ctx.font = '700 17px ' + sans;
+        if (merchant) ctx.fillText(merchant, cardX + cardW - 28, cardY + 50);
+        ctx.fillStyle = 'rgba(251, 246, 234, 0.8)';
+        ctx.font = '500 13px ' + mono;
+        ctx.fillText(dateStr, cardX + cardW - 28, cardY + (merchant ? 74 : 58));
+
+        let y = cardY + headerH + 26;
+
+        // Özet satırı: TOPLAM + ÖDEYEN
+        drawRoundRect(ctx, padX + 12, y - 4, innerW - 24, 72, 12);
+        ctx.fillStyle = '#F7F3EA';
+        ctx.fill();
+        ctx.strokeStyle = '#DDD3C1';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#7D7B70';
+        ctx.font = '700 11px ' + mono;
+        ctx.fillText(t('items.total'), padX + 28, y + 18);
+        ctx.fillStyle = '#1C201B';
+        ctx.font = '700 26px ' + mono;
+        ctx.fillText(C.fmt(res.itemsTotal), padX + 28, y + 51);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#7D7B70';
+        ctx.font = '700 11px ' + mono;
+        ctx.fillText(t('result.paid').toUpperCase(), W - padX - 28, y + 18);
+        ctx.fillStyle = colorOf(state.payer);
+        ctx.font = '700 22px ' + sans;
+        ctx.fillText(state.payer, W - padX - 28, y + 49);
+
+        y += summaryH;
+
+        // Oransal harcama dağılım çubuğu
+        if (res.itemsTotal > 0) {
+            const barX = padX + 12, barW = innerW - 24, barH = 12;
+            drawRoundRect(ctx, barX, y, barW, barH, 6);
+            ctx.fillStyle = '#EAE2D4';
+            ctx.fill();
+            ctx.save();
+            drawRoundRect(ctx, barX, y, barW, barH, 6);
+            ctx.clip();
+            let bx = barX;
+            people().forEach(p => {
+                const amt = res.per[p].total;
+                if (amt <= 0) return;
+                const sw = (amt / res.itemsTotal) * barW;
+                ctx.fillStyle = colorOf(p);
+                ctx.fillRect(bx, y, Math.max(2, sw - 1.5), barH);
+                bx += sw;
+            });
+            ctx.restore();
+
+            // Kısa yüzde satırı
+            let lx = barX;
+            const ly = y + 32;
+            ctx.textAlign = 'left';
+            ctx.font = '600 12.5px ' + sans;
+            people().forEach(p => {
+                const amt = res.per[p].total;
+                if (amt <= 0) return;
+                const pct = Math.round((amt / res.itemsTotal) * 100);
+                const label = `${p} %${pct}`;
+                const lw = ctx.measureText(label).width + 22;
+                if (lx + lw > W - padX - 12) return;
+                ctx.fillStyle = colorOf(p);
+                ctx.beginPath(); ctx.arc(lx + 5, ly - 4, 4.5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#4C4E47';
+                ctx.fillText(label, lx + 14, ly);
+                lx += lw + 8;
+            });
+            y += distH;
+        }
+
+        // Ödenecek Tutarlar
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#7D7B70';
+        ctx.font = '700 11.5px ' + sans;
+        ctx.fillText(t('result.transfersTitle').toUpperCase(), padX + 12, y);
+        y += 16;
+
+        if (transfers.length) {
+            transfers.forEach(tr => {
+                drawRoundRect(ctx, padX + 12, y, innerW - 24, 48, 11);
+                ctx.fillStyle = '#FAE5DD';
+                ctx.fill();
+                ctx.strokeStyle = '#E5B9A9';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // From -> To
+                const cy = y + 29;
+                let tx = padX + 28;
+                ctx.fillStyle = colorOf(tr.from);
+                ctx.beginPath(); ctx.arc(tx + 4, cy - 5, 5, 0, Math.PI * 2); ctx.fill();
+                tx += 16;
+                ctx.fillStyle = '#1C201B';
+                ctx.font = '700 16px ' + sans;
+                ctx.textAlign = 'left';
+                ctx.fillText(tr.from, tx, cy);
+                tx += ctx.measureText(tr.from).width + 10;
+
+                ctx.fillStyle = '#C84B28';
+                ctx.font = '700 16px ' + sans;
+                ctx.fillText('→', tx, cy);
+                tx += 24;
+
+                ctx.fillStyle = colorOf(tr.to);
+                ctx.beginPath(); ctx.arc(tx + 4, cy - 5, 5, 0, Math.PI * 2); ctx.fill();
+                tx += 16;
+                ctx.fillStyle = '#1C201B';
+                ctx.font = '700 16px ' + sans;
+                ctx.fillText(tr.to, tx, cy);
+
+                // Tutar
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#C84B28';
+                ctx.font = '700 18px ' + mono;
+                ctx.fillText(C.fmt(tr.amount), W - padX - 28, cy);
+
+                y += 58;
+            });
+            y += 10;
+        } else {
+            ctx.fillStyle = '#7D7B70';
+            ctx.font = '500 14px ' + sans;
+            ctx.fillText(t('result.nobody'), padX + 12, y + 18);
+            y += 36;
+        }
+
+        // Kişi başı döküm
+        if (activePeople.length) {
+            ctx.save();
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = '#D6CBB8';
+            ctx.beginPath(); ctx.moveTo(padX + 12, y); ctx.lineTo(W - padX - 12, y); ctx.stroke();
+            ctx.restore();
+            y += 24;
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#7D7B70';
+            ctx.font = '700 11.5px ' + sans;
+            ctx.fillText(t('result.breakdownTitle').toUpperCase(), padX + 12, y);
+            y += 18;
+
+            activePeople.forEach(p => {
+                const pr = res.per[p];
+                ctx.fillStyle = colorOf(p);
+                ctx.beginPath(); ctx.arc(padX + 18, y + 6, 4.5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#1C201B';
+                ctx.font = '600 15px ' + sans;
+                ctx.textAlign = 'left';
+                ctx.fillText(p + (p === state.payer ? ' (' + t('result.paid') + ')' : ''), padX + 30, y + 11);
+
+                ctx.textAlign = 'right';
+                ctx.font = '600 15.5px ' + mono;
+                ctx.fillText(C.fmt(pr.total), W - padX - 14, y + 11);
+                y += 36;
+            });
+            y += 8;
+        }
+
+        // Atanmamış kalem uyarısı
+        if (res.unassignedCount) {
+            drawRoundRect(ctx, padX + 12, y, innerW - 24, 38, 9);
+            ctx.fillStyle = '#FAEBD0';
+            ctx.fill();
+            ctx.fillStyle = '#8C5508';
+            ctx.font = '600 13px ' + sans;
+            ctx.textAlign = 'left';
+            ctx.fillText('⚠ ' + t('result.unassigned', { n: res.unassignedCount, v: C.fmt(res.unassigned) }), padX + 24, y + 24);
+            y += 52;
+        }
+
+        // IBAN kutusu
+        if (iban) {
+            drawRoundRect(ctx, padX + 12, y, innerW - 24, 62, 11);
+            ctx.fillStyle = '#E6F2EC';
+            ctx.fill();
+            ctx.strokeStyle = '#B7DAC8';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#185C40';
+            ctx.font = '700 11px ' + sans;
+            ctx.fillText(`IBAN · ${state.payer.toUpperCase()}`, padX + 26, y + 22);
+            ctx.fillStyle = '#1C201B';
+            ctx.font = '600 15.5px ' + mono;
+            ctx.fillText(iban, padX + 26, y + 46);
+            y += 76;
+        }
+
+        // Alt barkod & imza
+        const bcW = 160, bcX = (W - bcW) / 2, bcY = y + 8;
+        const bars = [2, 2, 1, 3, 3, 2, 1, 3, 2, 1, 2, 3, 1, 2, 3, 2, 1, 2, 2, 3, 1, 2, 2, 1, 3, 2, 1, 2, 2, 2, 1, 3];
+        let cx = bcX;
+        ctx.fillStyle = 'rgba(28, 32, 27, 0.35)';
+        bars.forEach((bw, idx) => {
+            if (idx % 2 === 0 && cx + bw <= bcX + bcW) ctx.fillRect(cx, bcY, bw * 2, 20);
+            cx += bw * 2.4;
+        });
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#8B877B';
+        ctx.font = '500 11px ' + mono;
+        ctx.fillText('AFİYET OLSUN · PAYSHARE', W / 2, bcY + 38);
+
+        ctx.restore();
+
+        const slug = (r.date || new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '');
+        const fname = `payshare-${slug || 'ozet'}.png`;
+        const trigger = url => {
+            const a = h('a', { href: url, download: fname });
+            document.body.append(a);
+            a.click();
+            a.remove();
+            toast(t('toast.pngSaved'), { type: 'success' });
+        };
+        if (canvas.toBlob) {
+            canvas.toBlob(blob => {
+                if (!blob) return trigger(canvas.toDataURL('image/png'));
+                const url = URL.createObjectURL(blob);
+                trigger(url);
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            }, 'image/png');
+        } else {
+            trigger(canvas.toDataURL('image/png'));
+        }
     }
 
     // ---------- Geçmiş ----------
@@ -392,8 +942,10 @@
         if (!state.items.length) return toast(t('toast.nothingToCopy'), { type: 'error' });
         const res = C.compute(state.items, people(), state.payer), r = state.receipt || {};
         const list = load(LS.history, []);
-        list.unshift({ id: uid(), ts: Date.now(), title: r.merchant || '', date: r.date || '', total: res.itemsTotal, payer: state.payer, transfers: res.transfers,
-            snapshot: JSON.parse(JSON.stringify({ payer: state.payer, guests: state.guests, items: state.items, receipt: state.receipt })) });
+        list.unshift({
+            id: uid(), ts: Date.now(), title: r.merchant || '', date: r.date || '', total: res.itemsTotal, payer: state.payer, transfers: res.transfers,
+            snapshot: JSON.parse(JSON.stringify({ payer: state.payer, guests: state.guests, hiddenFixed: state.hiddenFixed, items: state.items, receipt: state.receipt }))
+        });
         store(LS.history, list.slice(0, 100));
         toast(t('toast.saved'), { type: 'success' });
     }
@@ -404,7 +956,16 @@
             h('div', null, h('b', null, e.title || t('history.untitled')), h('small', null, new Date(e.ts).toLocaleString(settings.lang === 'tr' ? 'tr-TR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + ' · ' + C.fmt(e.total))),
             h('ul', null, (e.transfers || []).map(x => h('li', null, `${x.from} → ${x.to}: ${C.fmt(x.amount)}`))),
             h('div', { class: 'btn-row' },
-                h('button', { type: 'button', class: 'btn small', onclick: () => { snapshotForUndo(); Object.assign(state, JSON.parse(JSON.stringify(e.snapshot))); sanitize(); renderAll(); $('#dlg-history').close(); } }, t('history.load')),
+                h('button', { type: 'button', class: 'btn small', onclick: () => {
+                    snapshotForUndo();
+                    const snap = JSON.parse(JSON.stringify(e.snapshot));
+                    if (!Array.isArray(snap.hiddenFixed)) snap.hiddenFixed = [];
+                    Object.assign(state, snap);
+                    sanitize();
+                    itemFilter = 'all'; itemQuery = '';
+                    renderAll();
+                    $('#dlg-history').close();
+                } }, t('history.load')),
                 h('button', { type: 'button', class: 'btn small danger', onclick: () => { store(LS.history, load(LS.history, []).filter(x => x.id !== e.id)); renderHistory(); } }, t('history.delete'))))));
     }
 
@@ -445,6 +1006,8 @@
             state.items = state.items.concat(items);
         } else if (mode === 'append') { state.receipt = rec; state.items = state.items.concat(items); }
         else { state.receipt = rec; state.items = items; }
+        itemFilter = 'all'; itemQuery = '';
+        if ($('#item-search')) $('#item-search').value = '';
         renderItems(); updateDerived();
         const review = receiptCheck();
         toast(review && review.needsReview ? t('report.review') : t('toast.scanned', { n: items.length }), { type: review && review.needsReview ? 'error' : 'success', action: { label: t('toast.undo'), fn: undo } });
@@ -474,7 +1037,7 @@
         } catch (e) {
             console.error(e);
             if (url) URL.revokeObjectURL(url);
-            const key = {'image-decode':'toast.imageDecode','engine-load':'toast.engineLoad','image-memory':'toast.imageMemory','scan-timeout':'toast.scanTimeout','ocr-read':'toast.ocrRead'}[e.code] || 'toast.scanFail';
+            const key = { 'image-decode': 'toast.imageDecode', 'engine-load': 'toast.engineLoad', 'image-memory': 'toast.imageMemory', 'scan-timeout': 'toast.scanTimeout', 'ocr-read': 'toast.ocrRead' }[e.code] || 'toast.scanFail';
             toast(t(key), { type: 'error' });
         } finally { scanning = false; setProgress(null); setBusy(false); }
     }
@@ -484,35 +1047,7 @@
         await applyParsed(parsed);
     }
 
-    // ---------- Diyaloglar & ayarlar ----------
-    const SAMPLE = `ÖRNEK MARKET LTD.
-TARİH: 09/10/2026 FİŞ NO: 00075
-SAAT : 19:33:12
-2 ADET X 139,99 TL
-FROSCH BUL.DTJ.ALOEVERA 75 %5 *279,98
-FAIRY SIVI SABUN LAVANTA %5 *169,99
-2 ADET X 79,99 TL
-D.JUMBO SARDALYA EKO. 125G %5 *159,98
-DARDANEL SARI KUTU EKONOMİ %5 *129,99
-BEYPAZARI PREMIUM 750ML MA %10 *68,99
-OSHEE BLACK TEA PEACH ZERO %10 *54,99
-RIXOL SIVI SABUN LAVANTA E %5 *49,99
-SOFTTEX OLUKLU BULAŞIK SÜN %16 *19,99
-BESTA ALİ HAN ET DÖNER 700 %5 *549,99
-KAJUN BAHARATI 50 GR. %5 *44,99
-KIMYON TOZ (40 GR.) %5 *34,99
-2 ADET X 79,99 TL
-AVAKADO %0 *159,98
-M OCE1005 5 PARCA OCEAN KA %16 *149,99
-0,200 KİLOGRAM X 650,00 TL
-KABAK JUMBO TUZSUZ %5 *130,00
-0,470 KİLOGRAM X 990,00 TL
-ADANA %0 *465,30
-----------------------------------------
-TOPKDV *108,52
-TOPLAM *2.469,14
-NAKİT ÖDEME TUTARI *2.469,14`;
-
+    // ---------- Tema & Köşe Şekli ----------
     function applyTheme() {
         if (settings.theme === 'auto') document.documentElement.removeAttribute('data-theme');
         else document.documentElement.dataset.theme = settings.theme;
@@ -523,20 +1058,8 @@ NAKİT ÖDEME TUTARI *2.469,14`;
         if ($('#ico-round')) $('#ico-round').style.display = sh === 'sharp' ? 'none' : '';
         if ($('#ico-sharp')) $('#ico-sharp').style.display = sh === 'sharp' ? '' : 'none';
     }
-    async function runLiveDemo() {
-        await handleText(SAMPLE);
-        const ps = people();
-        if (ps.length >= 2 && state.items.length && state.items.every(i => !i.assigned.length)) {
-            state.items.forEach((it, idx) => {
-                if (idx % 4 === 0) it.assigned = ps.slice();
-                else if (idx % 3 === 0) it.assigned = [ps[0], ps[1]];
-                else it.assigned = [ps[idx % ps.length]];
-            });
-            renderItems(); updateDerived();
-        }
-    }
-    const saveSettings = () => store(LS.settings, settings);
 
+    // ---------- Olay Bağlantıları ----------
     function bindUI() {
         $('#year').textContent = new Date().getFullYear();
         $$('dialog').forEach(d => {
@@ -552,9 +1075,6 @@ NAKİT ÖDEME TUTARI *2.469,14`;
             settings.shape = settings.shape === 'sharp' ? 'round' : 'sharp';
             saveSettings(); applyShape();
         };
-        if ($('#btn-hero-upload')) $('#btn-hero-upload').onclick = () => $('#file-upload').click();
-        if ($('#btn-try-sample')) $('#btn-try-sample').onclick = runLiveDemo;
-        if ($('#btn-demo-inline')) $('#btn-demo-inline').onclick = runLiveDemo;
         $('#btn-help').onclick = () => $('#dlg-help').showModal();
         $('#link-privacy').onclick = e => { e.preventDefault(); $('#dlg-privacy').showModal(); };
         $('#btn-history').onclick = () => { renderHistory(); $('#dlg-history').showModal(); };
@@ -585,24 +1105,71 @@ NAKİT ÖDEME TUTARI *2.469,14`;
             if (f) { e.preventDefault(); handleFile(f); }
         });
         $('#btn-parse').onclick = () => { const v = $('#text-input').value; if (v.trim()) { $('#dlg-text').close(); handleText(v); } };
-        $('#btn-sample').onclick = () => { $('#text-input').value = SAMPLE; };
 
-        // kişiler / kalemler
+        // kişiler, düzenleme modu & IBAN
         $('#guest-form').onsubmit = e => { e.preventDefault(); const i = $('#guest-input'); addGuest(i.value); i.value = ''; };
+        if ($('#btn-edit-people')) $('#btn-edit-people').onclick = () => { editPeopleMode = !editPeopleMode; renderPeople(); };
+        if ($('#btn-restore-people')) $('#btn-restore-people').onclick = () => {
+            snapshotForUndo();
+            state.hiddenFixed = [];
+            settings.hiddenFixed = [];
+            saveSettings();
+            renderPeople(); renderItems(); updateDerived();
+        };
+        if ($('#iban-toggle')) $('#iban-toggle').onclick = () => {
+            ibanOpen = !ibanOpen;
+            syncIbanUI(true);
+            if (ibanOpen && $('#iban-input')) $('#iban-input').focus();
+        };
+        if ($('#iban-input')) {
+            const onIbanChange = (e, normalize) => {
+                const raw = e.target.value;
+                const formatted = formatIban(raw);
+                if (normalize || e.target.selectionStart === raw.length) e.target.value = formatted;
+                if (formatted) ibans[state.payer] = formatted;
+                else delete ibans[state.payer];
+                store(LS.ibans, ibans);
+                syncIbanUI(false);
+            };
+            $('#iban-input').addEventListener('input', e => onIbanChange(e, false));
+            $('#iban-input').addEventListener('blur', e => onIbanChange(e, true));
+        }
+
+        // fiş filtreleri & arama
+        $$('.f-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                itemFilter = btn.dataset.filter || 'all';
+                renderItems();
+                updateItemControls();
+            });
+        });
+        if ($('#item-search')) {
+            $('#item-search').addEventListener('input', e => {
+                itemQuery = e.target.value || '';
+                renderItems();
+            });
+        }
+
+        // kalem araçları
         $('#btn-add-item').onclick = addItem;
         $('#btn-all').onclick = () => { state.items.forEach(i => { i.assigned = people(); i.auto = false; remember(i); }); renderItems(); updateDerived(); };
         $('#btn-clear').onclick = () => { snapshotForUndo(); state.items.forEach(i => { i.assigned = []; i.auto = false; }); renderItems(); updateDerived(); toast(t('items.clearAssign'), { action: { label: t('toast.undo'), fn: undo } }); };
         $('#btn-reset').onclick = () => {
             snapshotForUndo();
-            state.items = []; state.guests = []; state.receipt = null; state.payer = people().includes(state.payer) ? state.payer : 'Yiğit';
+            state.items = []; state.receipt = null;
+            itemFilter = 'all'; itemQuery = '';
+            if ($('#item-search')) $('#item-search').value = '';
             if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = null; }
             renderAll();
             toast(t('toast.reset'), { action: { label: t('toast.undo'), fn: undo } });
         };
 
-        // sonuç
-        $('#btn-copy').onclick = () => state.items.length ? copyText(shareText($('#chk-detail').checked)) : toast(t('toast.nothingToCopy'), { type: 'error' });
-        $('#btn-wa').onclick = () => state.items.length ? window.open('https://wa.me/?text=' + encodeURIComponent(shareText($('#chk-detail').checked)), '_blank', 'noopener') : toast(t('toast.nothingToCopy'), { type: 'error' });
+        // sonuç & paylaşım
+        const includeIbanNow = () => !!($('#chk-iban') && $('#chk-iban').checked);
+        $('#btn-copy').onclick = () => state.items.length ? copyText(shareText($('#chk-detail').checked, includeIbanNow())) : toast(t('toast.nothingToCopy'), { type: 'error' });
+        $('#btn-wa').onclick = () => state.items.length ? window.open('https://wa.me/?text=' + encodeURIComponent(shareText($('#chk-detail').checked, includeIbanNow())), '_blank', 'noopener') : toast(t('toast.nothingToCopy'), { type: 'error' });
+        if ($('#btn-png')) $('#btn-png').onclick = downloadPngCard;
+        if ($('#btn-copy-iban')) $('#btn-copy-iban').onclick = () => { const v = currentPayerIban(); if (v) copyText(v, 'toast.ibanCopied'); };
         $('#btn-save').onclick = saveHistory;
 
         // geçmiş dışa/içe aktarma
@@ -624,7 +1191,7 @@ NAKİT ÖDEME TUTARI *2.469,14`;
         };
         $('#btn-hclear').onclick = () => { if (confirm(t('history.confirmClear'))) { store(LS.history, []); renderHistory(); } };
 
-        // kısayollar (Ctrl+X yalnızca metin seçili değilse kalem ekler; seçiliyse normal "kes" çalışır)
+        // kısayollar (Ctrl+X yalnızca metin seçili değilken kalem ekler; seçiliyse normal "kes" çalışır)
         document.addEventListener('keydown', e => {
             if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
             const k = e.key.toLowerCase(), el = document.activeElement;

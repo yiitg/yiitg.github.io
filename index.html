@@ -3,89 +3,88 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>PayShare · Fiş okuyan hesap bölüşme</title>
-    <meta name="description" content="Market fişini fotoğrafla, kalemleri arkadaşlara ata, kim kime ne kadar borçlu otomatik hesaplansın.">
-    <meta name="theme-color" content="#111215">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23111215'/%3E%3Cpath d='M9 6h14v20l-3.5-2.5L16 26l-3.5-2.5L9 26z' fill='%23c8ff2e'/%3E%3Cpath d='M12.5 11h7M12.5 15h7M12.5 19h4' stroke='%23111215' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+    <title>PayShare · Alışveriş fişi ve hesap bölüşme</title>
+    <meta name="description" content="Market fişini fotoğrafla, ürünleri kimin aldığına göre işaretle, kim kime ne kadar verecek kuruşu kuruşuna hesaplansın.">
+    <meta name="theme-color" content="#144833">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23144833'/%3E%3Cpath d='M9 11h14l-1.2 14.5a2 2 0 0 1-2 1.8h-7.6a2 2 0 0 1-2-1.8z' fill='%23faf5ea'/%3E%3Cpath d='M12.5 11V8.8a3.5 3.5 0 0 1 7 0V11' fill='none' stroke='%23f0c451' stroke-width='2.1' stroke-linecap='round'/%3E%3Cpath d='M12.5 16h7M12.5 19.8h4.5' stroke='%23c84b28' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6027942555197594" crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="app">
-    <header class="top">
-        <div class="brand">
-            <div class="mark-wrap" aria-hidden="true">
-                <svg class="mark" viewBox="0 0 32 32"><path d="M8 5h16v22l-4-3-4 3-4-3-4 3z"/><path class="ln" d="M12 11h8M12 15.5h8M12 20h5"/></svg>
+    <header class="masthead" id="hero">
+        <div class="top">
+            <div class="brand">
+                <div class="mark-wrap" aria-hidden="true">
+                    <!-- Market çantası & içinden çıkan kasa fişi logosu -->
+                    <svg class="mark" viewBox="0 0 32 32">
+                        <path class="bag-handle" d="M12 12V8.8a4 4 0 0 1 8 0V12"/>
+                        <path class="bag-receipt" d="M10.5 5.5h11v9.5h-11z"/>
+                        <path class="bag-body" d="M7.5 12h17l-1.5 14.2a2.2 2.2 0 0 1-2.2 2H11.2a2.2 2.2 0 0 1-2.2-2z"/>
+                        <path class="bag-lines" d="M12 17.5h8M12 21.3h5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>PayShare</h1>
+                    <span class="brand-tag" data-i18n="hero.badge"></span>
+                </div>
             </div>
-            <div class="brand-text">
-                <h1>PayShare</h1>
-                <span class="brand-tag">FİŞ &amp; HESAP BÖLÜŞME</span>
-            </div>
+            <nav class="tools" aria-label="Araçlar">
+                <button class="icon-btn" id="btn-shape" type="button" data-i18n-title="nav.shape" data-i18n-aria="nav.shape"><svg viewBox="0 0 24 24"><circle id="ico-round" cx="12" cy="12" r="7.5"/><rect id="ico-sharp" x="5" y="5" width="14" height="14" style="display:none"/></svg></button>
+                <button class="icon-btn" id="btn-history" data-i18n-title="nav.history" data-i18n-aria="nav.history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/></svg></button>
+                <button class="icon-btn" id="btn-settings" data-i18n-title="nav.settings" data-i18n-aria="nav.settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+                <button class="icon-btn" id="btn-theme" data-i18n-title="nav.theme" data-i18n-aria="nav.theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+                <button class="icon-btn txt" id="btn-lang" data-i18n-title="nav.lang" data-i18n-aria="nav.lang">EN</button>
+                <button class="icon-btn" id="btn-help" data-i18n-title="nav.help" data-i18n-aria="nav.help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg></button>
+            </nav>
         </div>
-        <nav class="tools" aria-label="Araçlar">
-            <button class="icon-btn" id="btn-shape" type="button" data-i18n-title="nav.shape" data-i18n-aria="nav.shape"><svg viewBox="0 0 24 24"><circle id="ico-round" cx="12" cy="12" r="7.5"/><rect id="ico-sharp" x="5" y="5" width="14" height="14" style="display:none"/></svg></button>
-            <button class="icon-btn" id="btn-history" data-i18n-title="nav.history" data-i18n-aria="nav.history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/></svg></button>
-            <button class="icon-btn" id="btn-settings" data-i18n-title="nav.settings" data-i18n-aria="nav.settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-            <button class="icon-btn" id="btn-theme" data-i18n-title="nav.theme" data-i18n-aria="nav.theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
-            <button class="icon-btn txt" id="btn-lang" data-i18n-title="nav.lang" data-i18n-aria="nav.lang">EN</button>
-            <button class="icon-btn" id="btn-help" data-i18n-title="nav.help" data-i18n-aria="nav.help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg></button>
-        </nav>
+
+        <div class="masthead-body">
+            <div class="masthead-copy">
+                <h2 class="masthead-title" data-i18n="hero.title"></h2>
+                <p class="masthead-sub" data-i18n="hero.sub"></p>
+            </div>
+            <ol class="step-strip" aria-label="Adımlar">
+                <li class="step-pill">
+                    <span class="step-ico" aria-hidden="true">
+                        <svg viewBox="0 0 20 20"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h2l1.2-1.5h2.6L12.5 4h2A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16h-9A1.5 1.5 0 0 1 4 14.5z"/><circle cx="10" cy="10" r="2.7"/></svg>
+                    </span>
+                    <div><b data-i18n="hero.s1"></b><span data-i18n="hero.s1d"></span></div>
+                </li>
+                <li class="step-pill">
+                    <span class="step-ico" aria-hidden="true">
+                        <svg viewBox="0 0 20 20"><path d="M4 6h12M4 10h8M4 14h6"/><path d="M13 12.8l1.6 1.7L17.5 11"/></svg>
+                    </span>
+                    <div><b data-i18n="hero.s2"></b><span data-i18n="hero.s2d"></span></div>
+                </li>
+                <li class="step-pill">
+                    <span class="step-ico" aria-hidden="true">
+                        <svg viewBox="0 0 20 20"><path d="M3.5 10l13-6-3.2 13-3.6-4.2L3.5 10z"/><path d="M9.7 12.8L16.5 4"/></svg>
+                    </span>
+                    <div><b data-i18n="hero.s3"></b><span data-i18n="hero.s3d"></span></div>
+                </li>
+            </ol>
+        </div>
     </header>
 
-    <section class="hero" id="hero" aria-label="Tanıtım">
-        <div class="hero-top">
-            <span class="hero-badge" data-i18n="hero.badge"></span>
-        </div>
-        <h2 class="hero-title" data-i18n="hero.title"></h2>
-        <p class="hero-sub" data-i18n="hero.sub"></p>
-        <div class="hero-steps">
-            <div class="h-step">
-                <span class="h-num">01</span>
-                <div>
-                    <strong data-i18n="hero.s1"></strong>
-                    <small data-i18n="hero.s1d"></small>
-                </div>
-            </div>
-            <div class="h-step">
-                <span class="h-num">02</span>
-                <div>
-                    <strong data-i18n="hero.s2"></strong>
-                    <small data-i18n="hero.s2d"></small>
-                </div>
-            </div>
-            <div class="h-step">
-                <span class="h-num">03</span>
-                <div>
-                    <strong data-i18n="hero.s3"></strong>
-                    <small data-i18n="hero.s3d"></small>
-                </div>
-            </div>
-        </div>
-        <div class="hero-actions">
-            <button class="btn accent-cta" id="btn-hero-upload" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
-                <span data-i18n="scan.upload"></span>
-            </button>
-            <button class="btn ghost-cta" id="btn-try-sample" type="button" data-i18n="hero.demo"></button>
-        </div>
-    </section>
-
-    <main>
-        <section class="panel" id="scan" aria-labelledby="scan-h">
+    <main class="desk">
+        <section class="panel panel-scan area-scan" id="scan" aria-labelledby="scan-h">
             <div class="sec-head">
-                <span class="step-pill">01</span>
-                <div>
-                    <h2 id="scan-h" data-i18n="scan.title"></h2>
-                    <p class="sec-sub" data-i18n="scan.sub"></p>
+                <div class="sec-title-row">
+                    <span class="sec-ico ico-green" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 3h10v14l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4z"/><path d="M7.5 7.2h5M7.5 10.2h5M7.5 13h3"/></svg></span>
+                    <div>
+                        <h2 id="scan-h" data-i18n="scan.title"></h2>
+                        <p class="sec-sub" data-i18n="scan.sub"></p>
+                    </div>
                 </div>
             </div>
             <div id="dropzone" class="drop" tabindex="0" role="button" data-i18n-aria="scan.pick">
                 <div class="laser-beam" aria-hidden="true"></div>
                 <div class="drop-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+                    <svg viewBox="0 0 28 28"><path d="M7 4h14v20l-2.8-2-2.8 2-2.8-2-2.8 2-2.8-2z"/><path d="M10.5 9.5h7M10.5 13.5h7M10.5 17.5h4.2"/></svg>
                 </div>
                 <div class="drop-copy">
                     <strong data-i18n="scan.drop"></strong>
@@ -96,7 +95,6 @@
                 <button class="btn primary" id="btn-upload" data-i18n="scan.upload"></button>
                 <button class="btn" id="btn-camera" data-i18n="scan.camera"></button>
                 <button class="btn" id="btn-text" data-i18n="scan.text"></button>
-                <button class="btn demo-inline" id="btn-demo-inline" type="button" data-i18n="scan.demo"></button>
             </div>
             <div id="scan-progress" class="progress" hidden>
                 <div class="bar"><i id="scan-bar"></i></div>
@@ -106,31 +104,45 @@
             <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
         </section>
 
-        <section class="panel" id="people" aria-labelledby="people-h">
-            <div class="sec-head">
-                <span class="step-pill">02</span>
-                <div>
-                    <h2 id="people-h" data-i18n="people.title"></h2>
-                    <p class="sec-sub" data-i18n="people.sub"></p>
+        <section class="panel panel-people area-people" id="people" aria-labelledby="people-h">
+            <div class="sec-head sec-head-flex">
+                <div class="sec-title-row">
+                    <span class="sec-ico ico-amber" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="2.7"/><path d="M2.8 15.5c.6-2.5 2.5-3.8 4.7-3.8s4.1 1.3 4.7 3.8"/><circle cx="13.8" cy="7.8" r="2"/><path d="M13.5 11.7c1.6.2 3 1.2 3.5 3.3"/></svg></span>
+                    <div>
+                        <h2 id="people-h" data-i18n="people.title"></h2>
+                        <p class="sec-sub" data-i18n="people.sub"></p>
+                    </div>
                 </div>
+                <button class="btn small ghost-pill" id="btn-edit-people" type="button" data-i18n="people.edit"></button>
             </div>
             <div id="payer-chips" class="chips" role="radiogroup"></div>
             <div class="guest-row">
-                <span class="muted" data-i18n="people.fixed"></span>
-                <div id="guest-list" class="guest-list"></div>
                 <form id="guest-form" class="inline-form" autocomplete="off">
                     <input id="guest-input" type="text" maxlength="24" data-i18n-ph="people.guestPh" data-i18n-aria="people.guest">
                     <button class="btn small" type="submit" data-i18n="people.guest"></button>
                 </form>
+                <button class="link" id="btn-restore-people" type="button" hidden data-i18n="people.restore"></button>
+            </div>
+            <div class="iban-wrap">
+                <button class="iban-toggle" id="iban-toggle" type="button" aria-expanded="false">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M2.5 8.5h15M6 12.2h3.5"/></svg>
+                    <span data-i18n="people.ibanToggle"></span>
+                    <em class="iban-badge" id="iban-badge" hidden data-i18n="people.ibanSaved"></em>
+                </button>
+                <div class="iban-box" id="iban-box" hidden>
+                    <label class="field">
+                        <span id="iban-label"></span>
+                        <input id="iban-input" type="text" autocomplete="off" spellcheck="false" maxlength="42" data-i18n-ph="people.ibanPh">
+                    </label>
+                </div>
             </div>
         </section>
 
-        <section class="slip" id="items" aria-labelledby="items-h">
+        <section class="slip area-items" id="items" aria-labelledby="items-h">
             <div class="slip-body">
-                <div class="slip-tape" aria-hidden="true"><span>PAYSHARE THERMAL SLIP</span><span>80MM · ÖKC</span></div>
                 <div class="slip-head">
-                    <div class="sec-head compact">
-                        <span class="step-pill">03</span>
+                    <div class="sec-title-row">
+                        <span class="sec-ico ico-ink" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 5.5h11M4.5 10h11M4.5 14.5h7"/></svg></span>
                         <div>
                             <h2 id="items-h" data-i18n="items.title"></h2>
                             <p class="sec-sub" data-i18n="items.sub"></p>
@@ -141,8 +153,32 @@
                         <span id="items-count" class="count-pill" hidden></span>
                     </div>
                 </div>
+
+                <div id="assign-progress" class="assign-prog" hidden>
+                    <div class="assign-prog-top">
+                        <span id="assign-prog-text"></span>
+                        <b id="assign-prog-pct">0%</b>
+                    </div>
+                    <div class="assign-prog-track"><i id="assign-prog-fill"></i></div>
+                </div>
+
+                <div id="item-controls" class="item-controls" hidden>
+                    <div class="filter-pills" role="tablist">
+                        <button class="f-pill active" type="button" data-filter="all"><span data-i18n="items.filterAll"></span><em id="cnt-all">0</em></button>
+                        <button class="f-pill" type="button" data-filter="unassigned"><span data-i18n="items.filterUnassigned"></span><em id="cnt-unassigned">0</em></button>
+                        <button class="f-pill warn-pill" type="button" data-filter="warn"><span data-i18n="items.filterWarn"></span><em id="cnt-warn">0</em></button>
+                    </div>
+                    <div id="item-search-wrap" class="search-wrap" hidden>
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/></svg>
+                        <input id="item-search" type="search" autocomplete="off" data-i18n-ph="items.searchPh" data-i18n-aria="items.searchPh">
+                    </div>
+                </div>
+
                 <div id="report" class="report" hidden></div>
                 <div id="item-list" class="item-list"></div>
+                <div id="items-filter-empty" class="empty-box compact" hidden>
+                    <p class="empty" data-i18n="items.filterEmpty"></p>
+                </div>
                 <div id="items-empty" class="empty-box">
                     <p class="empty" data-i18n="items.empty"></p>
                 </div>
@@ -153,22 +189,33 @@
                     <button class="btn danger" id="btn-reset" data-i18n="items.reset"></button>
                 </div>
                 <div class="sum-line"><span data-i18n="items.total"></span><b id="items-total">0,00 ₺</b></div>
+                <div class="slip-barcode" aria-hidden="true">
+                    <i></i>
+                    <span>AFİYET OLSUN · PAYSHARE</span>
+                </div>
             </div>
         </section>
 
-        <section class="panel" id="result" aria-labelledby="result-h">
+        <section class="panel panel-result area-result" id="result" aria-labelledby="result-h">
             <div class="sec-head">
-                <span class="step-pill hot">04</span>
-                <div>
-                    <h2 id="result-h" data-i18n="result.title"></h2>
+                <div class="sec-title-row">
+                    <span class="sec-ico ico-tag" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3.5 6.5h13M13.5 3.5l3 3-3 3M16.5 13.5h-13M6.5 10.5l-3 3 3 3"/></svg></span>
+                    <div>
+                        <h2 id="result-h" data-i18n="result.title"></h2>
+                    </div>
                 </div>
             </div>
             <div id="result-body"></div>
+            <div class="result-checks">
+                <label class="check"><input type="checkbox" id="chk-detail"> <span data-i18n="result.detail"></span></label>
+                <label class="check" id="chk-iban-wrap" hidden><input type="checkbox" id="chk-iban" checked> <span data-i18n="result.includeIban"></span></label>
+            </div>
             <div class="btn-row result-tools">
                 <button class="btn primary" id="btn-copy" data-i18n="result.copy"></button>
                 <button class="btn wa-btn" id="btn-wa" data-i18n="result.whatsapp"></button>
+                <button class="btn tag-btn" id="btn-png" type="button" data-i18n="result.png"></button>
+                <button class="btn" id="btn-copy-iban" type="button" hidden data-i18n="result.copyIban"></button>
                 <button class="btn" id="btn-save" data-i18n="result.save"></button>
-                <label class="check"><input type="checkbox" id="chk-detail"> <span data-i18n="result.detail"></span></label>
             </div>
         </section>
     </main>
@@ -210,7 +257,7 @@
 <dialog id="dlg-text"><div class="dlg"><header><h2 data-i18n="text.title"></h2><button class="icon-btn" data-close aria-label="×">×</button></header>
     <p class="muted" data-i18n="text.hint"></p>
     <textarea id="text-input" rows="10" spellcheck="false"></textarea>
-    <footer class="btn-row"><button class="btn primary" id="btn-parse" data-i18n="text.parse"></button><button class="btn" id="btn-sample" data-i18n="text.sample"></button></footer></div></dialog>
+    <footer class="btn-row"><button class="btn primary" id="btn-parse" data-i18n="text.parse"></button></footer></div></dialog>
 
 <dialog id="dlg-choice"><div class="dlg"><header><h2 data-i18n="choice.title"></h2></header>
     <p data-i18n="choice.body"></p>
