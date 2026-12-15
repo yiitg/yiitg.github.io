@@ -197,7 +197,7 @@ body::before {
     box-shadow: 0 1px 4px rgba(18, 22, 16, .18);
 }
 
-.app { max-width: 1080px; margin: 0 auto; }
+.app { max-width: 780px; margin: 0 auto; }
 h1 { font: 700 24px/1.08 var(--serif); letter-spacing: -.02em; }
 h2 { font: 700 18px/1.22 var(--serif); letter-spacing: -.015em; }
 h3 { font: 700 15px/1.3 var(--serif); margin: 16px 0 6px; }
@@ -345,36 +345,14 @@ kbd {
 .step-pill b { display: block; font: 700 13.8px/1.25 var(--sans); color: var(--canopy-ink); }
 .step-pill span { display: block; font-size: 12.2px; color: var(--canopy-sub); margin-top: 1px; }
 
-/* ---------- Mutfak / Kasa Tezgâhı İki Sütunlu Yerleşim ---------- */
+/* ---------- Tek Sütunlu Odaklı Akış ---------- */
 .desk {
-    display: grid;
-    grid-template-columns: 1fr;
-    grid-template-areas:
-        "scan"
-        "people"
-        "items"
-        "result";
+    display: flex;
+    flex-direction: column;
     gap: 18px;
-    align-items: start;
 }
-@media (min-width: 900px) {
-    .desk {
-        grid-template-columns: 416px minmax(0, 1fr);
-        grid-template-areas:
-            "scan   items"
-            "people items"
-            "result items";
-        column-gap: 24px;
-        row-gap: 18px;
-    }
-    .area-items { grid-row: 1 / span 4; }
-}
-.area-scan { grid-area: scan; }
-.area-people { grid-area: people; }
-.area-items { grid-area: items; }
-.area-result { grid-area: result; }
 
-/* ---------- Dokulu Paneller (Sol Sütun) ---------- */
+/* ---------- Dokulu Paneller ---------- */
 .panel {
     position: relative;
     overflow: hidden;
@@ -550,8 +528,8 @@ kbd {
     margin-top: 13px; padding-top: 12px; border-top: 1px dashed var(--line);
     display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: space-between;
 }
-.inline-form { display: flex; gap: 6px; flex: 1; min-width: 200px; }
-.inline-form input { flex: 1; padding: 6.5px 12px; font-size: 13.4px; }
+.inline-form { display: flex; gap: 6px; flex: 1; min-width: 200px; max-width: 340px; }
+.inline-form input[type="text"] { flex: 1; padding: 6.5px 12px; font-size: 13.4px; }
 
 /* İsteğe bağlı IBAN barı */
 .iban-wrap { margin-top: 11px; padding-top: 10px; border-top: 1px dashed var(--line); }
@@ -571,7 +549,7 @@ kbd {
 }
 .iban-box { margin-top: 9px; }
 .iban-box .field { margin: 0; }
-.iban-box input { font: 500 13.4px var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+.iban-box input[type="text"] { font: 500 13.4px var(--mono); letter-spacing: .04em; text-transform: uppercase; }
 
 /* ---------- Form Elemanları ---------- */
 input[type="text"], input[type="date"], input[type="password"], input[type="search"], select, textarea {
@@ -706,7 +684,7 @@ input.bad { border-color: var(--bad); background: var(--bad-bg); }
     width: 14px; height: 14px; fill: none; stroke: var(--ink-3); stroke-width: 2;
     pointer-events: none;
 }
-.search-wrap input { padding: 5.5px 10px 5.5px 30px; font-size: 13px; background: var(--receipt-tint); }
+.search-wrap input[type="search"] { padding: 5.5px 10px 5.5px 30px; font-size: 13px; background: var(--receipt-tint); }
 
 /* Fiş Kalemleri (Sol Kenarda Atanan Kişi Renk Şeridi) */
 .item-list { margin-top: 2px; }
@@ -730,17 +708,17 @@ input.bad { border-color: var(--bad); background: var(--bad-bg); }
 .item .status { width: 7.5px; height: 7.5px; border-radius: 50%; background: var(--ok); flex: none; }
 .item.is-unassigned .status { background: var(--line-strong); }
 .item.is-warn .status { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-bg); }
-.in-name {
+.item input.in-name {
     flex: 1; min-width: 0; border-color: transparent; background: transparent;
-    font: 600 14.6px var(--sans); padding: 5px 8px; border-radius: 8px;
+    font: 600 14.8px var(--sans); padding: 5px 8px; border-radius: 8px;
 }
-.in-name:hover { border-color: var(--line); background: var(--receipt-tint); }
+.item input.in-name:hover { border-color: var(--line); background: var(--receipt-tint); }
 .price { display: flex; align-items: center; gap: 4px; font: 500 14.4px var(--mono); color: var(--ink-2); }
-.in-price {
-    width: 106px; text-align: right; font: 600 14.6px var(--mono);
+.item input.in-price {
+    width: 108px; text-align: right; font: 600 14.6px var(--mono);
     padding: 6px 10px; background: var(--receipt-tint); border-color: var(--line);
 }
-.item.is-warn .in-price { background: var(--warn-bg); border-color: var(--warn); }
+.item.is-warn input.in-price { background: var(--warn-bg); border-color: var(--warn); }
 .item-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 3px 0 0 18px; font-size: 12.4px; }
 .meta { color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
 .item-hints { margin: 5px 0 0 18px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
@@ -980,7 +958,8 @@ footer:not(.dlg footer) {
     .item-main .status { grid-row: 1 / span 2; }
     .item-main .price { grid-column: 2; justify-self: end; }
     .item-main .x { grid-column: 3; }
-    .in-price { width: 108px; }
+    .item input.in-price { width: 108px; }
+    .inline-form { max-width: none; }
     .search-wrap { max-width: none; width: 100%; }
     .pill { min-width: 70px; padding: 4px 9px; }
     .dock { justify-content: flex-start; }
